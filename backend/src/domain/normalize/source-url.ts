@@ -15,9 +15,9 @@ export function parseSource(raw: unknown): ParsedSource {
   const sourceRaw = rawText(raw);
   const visible = removeHiddenCharacters(sourceRaw ?? '');
   const value = visible.text.trim();
-  const hidden: IssueFlag[] = visible.removed ? ['control_characters'] : [];
+  const hidden: IssueFlag[] = visible.removed ? ['hidden_characters'] : [];
   if (!value) {
-    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: null, issues: [...hidden, 'missing_source'] };
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: null, issues: [...hidden, 'missing_source_url'] };
   }
 
   let url: URL;

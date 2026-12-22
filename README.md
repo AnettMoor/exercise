@@ -39,6 +39,8 @@ Each finding gets its own generated id (UUID), which is used as the primary key 
 
 The ids in the data are not unique. Two ids appear twice: `F-10578` is used by two unrelated findings (a wallet and a domain), and `F-10401` by two others (an IP address and a handle). All four findings are kept, and searching for an id returns both findings that use it. In both cases the two findings come from different sources, which suggests the ids are numbered per source rather than globally. Since that cannot be confirmed from the data, the source id is not used as a key.
 
+The generated id is derived from the record itself, so the same record gets the same id on every machine and after the database is rebuilt, and links to findings keep working. It comes from the record's import key: a SHA-256 hash of the original record with its fields sorted, and its values exactly as given. Two records that differ in any way, even by a space, are different records, and both are kept. Records that differ only in formatting are grouped as copies instead (see above). This definition must not change: a different hash would make every stored record look new on the next import, and change every finding id.
+
 ### Source links
 
 The task asks for each result to link to its source. Source URLs are shown, but never as clickable links. Any source can be a phishing page or an exploit kit, including an ordinary `https` address, and an analyst should open it on purpose in an isolated browser, not by a stray click.

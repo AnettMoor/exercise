@@ -52,7 +52,7 @@ test('the same record always gets the same id, whatever its key order', () => {
 
 test('a flag raised by several fields is listed once', () => {
   const finding = cleanFinding({ ...original, entity: '​ember.zephyr@quill-drift.test', notes: 'Seen\u0002.' });
-  assert.deepEqual(finding.issues, ['control_characters']);
+  assert.deepEqual(finding.issues, ['hidden_characters']);
 });
 
 test('any change to the record changes the import key', () => {

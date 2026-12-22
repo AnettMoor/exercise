@@ -8,7 +8,7 @@ export function trimEntity(raw: unknown): { entity: string; entityRaw: string; i
   return {
     entity: visible.text.trim(),
     entityRaw,
-    issues: visible.removed ? ['control_characters'] : [],
+    issues: visible.removed ? ['hidden_characters'] : [],
   };
 }
 

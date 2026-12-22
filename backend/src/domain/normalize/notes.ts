@@ -21,7 +21,7 @@ export function cleanNotes(raw: unknown): { notes: string | null; issues: IssueF
   const text = visible.text;
   if (text.trim() === '') return { notes: null, issues: ['missing_notes'] };
 
-  const issues: IssueFlag[] = visible.removed ? ['control_characters'] : [];
+  const issues: IssueFlag[] = visible.removed ? ['hidden_characters'] : [];
   if (HTML_TAG.test(text)) issues.push('html_in_notes');
   if (INSTRUCTION_PATTERNS.some((pattern) => pattern.test(text))) issues.push('suspicious_instructions');
   return { notes: text, issues };

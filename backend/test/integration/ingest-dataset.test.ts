@@ -47,7 +47,7 @@ describe('real dataset', { skip }, () => {
       suspicious_instructions: 4,
       unsafe_source_url: 2,
       invalid_source_url: 1,
-      missing_source: 1,
+      missing_source_url: 1,
       missing_case: 1,
       duplicate_source_id: 4,
     });

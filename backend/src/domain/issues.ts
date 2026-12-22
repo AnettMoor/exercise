@@ -9,13 +9,13 @@ export const ISSUE_FLAGS = [
   'invalid_timestamp', // no UTC offset, epoch seconds, or not a date at all
   'missing_case',
   'invalid_case_id',
-  'missing_source',
+  'missing_source_url',
   'invalid_source_url', // not a URL, e.g. no scheme
   'unsafe_source_url', // javascript:, data: or any other non-http(s) scheme
   'missing_notes',
   'html_in_notes',
   'suspicious_instructions', // text aimed at an LLM reading the data
-  'control_characters', // invisible or bidi characters removed from entity, notes or source
+  'hidden_characters', // invisible or bidi characters removed from entity, notes or source
   'duplicate_source_id', // another record has the same id; set by the repository across all rows
 ] as const;
 
