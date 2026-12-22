@@ -1,12 +1,10 @@
 import type { FindingDto } from '@findings/types';
-import { DATA_TERMS, ISSUE_TEXT, TYPE_LABELS, WARNING_ISSUES } from '../lib/format';
+import { ISSUE_TEXT, TYPE_LABELS, WARNING_ISSUES } from '../lib/format';
 
 export function TypeBadge({ finding }: { finding: FindingDto }) {
-  const term = DATA_TERMS[finding.type];
   return (
     <span className={`badge type-${finding.type}`} title={`In the data: ${finding.typeRaw || '(none)'}`}>
       {TYPE_LABELS[finding.type]}
-      {term && <span className="muted"> ({term})</span>}
     </span>
   );
 }

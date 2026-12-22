@@ -93,9 +93,9 @@ describe('search on the real dataset', { skip }, () => {
     const beacon = await search('beaconnig');
     assert.equal(beacon.total, 93);
     assert.ok(beacon.items.every((h) => h.finding.notes === 'Observed beaconing every 300s.'));
-    const alias = await search('shokolaadimees');
-    assert.ok(alias.total > 0);
-    assert.ok(alias.items.every((h) => h.finding.entity === 'Šokolaadimees'));
+    const pseudonym = await search('shokolaadimees');
+    assert.ok(pseudonym.total > 0);
+    assert.ok(pseudonym.items.every((h) => h.finding.entity === 'Šokolaadimees'));
   });
 
   test('search as you type: phis already finds all phishing findings, then narrows', async () => {

@@ -9,8 +9,9 @@ const DECLARED: Record<string, FindingType> = {
   email: 'email',
   wallet: 'wallet',
   username: 'username',
-  handle: 'username',
   pseudonym: 'pseudonym',
+  // the source data's words for username and pseudonym
+  handle: 'username',
   alias: 'pseudonym',
 };
 
@@ -19,9 +20,9 @@ const IPV4 = new RegExp(`^${OCTET}(?:\\.${OCTET}){3}$`);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WALLET = /^0x[0-9a-f]{40}$/i;
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-// Only heuristics: handles look like `salt_drift73`, aliases like `Öökull`.
-const HANDLE = /^[\p{L}\d]+(?:[._-][\p{L}\d]+)*$/u;
-const ALIAS = /^\p{Lu}\p{Ll}+$/u;
+// Only heuristics: usernames look like `salt_drift73`, pseudonyms like `Öökull`.
+const USERNAME = /^[\p{L}\d]+(?:[._-][\p{L}\d]+)*$/u;
+const PSEUDONYM = /^\p{Lu}\p{Ll}+$/u;
 
 // ip, email, wallet and domain have a fixed format, so the entity itself says what it is.
 export function typeFromFormat(entity: string): FindingType | null {
@@ -33,8 +34,8 @@ export function typeFromFormat(entity: string): FindingType | null {
 }
 
 function guessNameType(entity: string): 'username' | 'pseudonym' | null {
-  if (ALIAS.test(entity)) return 'pseudonym';
-  if (HANDLE.test(entity) && /[_\d]/.test(entity) && /\p{L}/u.test(entity)) return 'username';
+  if (PSEUDONYM.test(entity)) return 'pseudonym';
+  if (USERNAME.test(entity) && /[_\d]/.test(entity) && /\p{L}/u.test(entity)) return 'username';
   return null;
 }
 

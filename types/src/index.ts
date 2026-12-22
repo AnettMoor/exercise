@@ -17,7 +17,7 @@ export interface FindingDto {
   id: string;
   sourceId: string; // the id in the source file, not unique
   type: FindingType;
-  typeRaw: string; // the type as written in the source (`handle`, `alias`, ...)
+  typeRaw: string; // the type exactly as written in the source
   entity: string;
   caseIds: string[];
   sourceLabel: string | null; // host of the source URL

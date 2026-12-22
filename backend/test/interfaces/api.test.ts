@@ -50,7 +50,7 @@ test('lookup by source id goes through the same search', async () => {
 
 test('invalid parameters give 400 with details, and the repository is not called', async () => {
   const bad = [
-    'type=alias', // the API uses task terms: pseudonym
+    'type=alias', // only the raw data says alias; the API takes pseudonym
     'types=ip', // unknown parameter
     'case=101',
     'from=2026-09-01T10:00:00', // a local time is ambiguous

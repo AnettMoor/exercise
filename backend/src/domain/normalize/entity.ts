@@ -13,7 +13,7 @@ export function trimEntity(raw: unknown): { entity: string; entityRaw: string; i
 }
 
 // Emails, domains and wallets are case-insensitive, so they are stored lowercase.
-// Aliases and handles keep their case for display; search matches them case-insensitively.
+// Usernames and pseudonyms keep their case for display; search matches them case-insensitively.
 export function displayEntity(entity: string, type: FindingType): string {
   return type === 'email' || type === 'domain' || type === 'wallet' ? entity.toLowerCase() : entity;
 }

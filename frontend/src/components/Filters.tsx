@@ -1,5 +1,5 @@
 import type { CasesResponse, FindingType } from '@findings/types';
-import { DATA_TERMS, TYPE_LABELS } from '../lib/format';
+import { TYPE_LABELS } from '../lib/format';
 import { FINDING_TYPES, type SearchState } from '../lib/route';
 
 interface Props {
@@ -38,7 +38,6 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
           <label key={type} className="check">
             <input type="checkbox" checked={state.types.includes(type)} onChange={() => toggleType(type)} />
             {TYPE_LABELS[type]}
-            {DATA_TERMS[type] && <span className="muted"> ({DATA_TERMS[type]})</span>}
             <span className="count">{typeCounts?.[type] ?? 0}</span>
           </label>
         ))}

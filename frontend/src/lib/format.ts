@@ -5,7 +5,6 @@ export function formatTime(iso: string | null): string {
   return iso ? iso.replace('T', ' ') : '';
 }
 
-// The task's terms, with the term the data uses where it differs.
 export const TYPE_LABELS: Record<FindingType, string> = {
   domain: 'domain',
   ip: 'IP',
@@ -14,11 +13,6 @@ export const TYPE_LABELS: Record<FindingType, string> = {
   pseudonym: 'pseudonym',
   wallet: 'wallet',
   unknown: 'unknown',
-};
-
-export const DATA_TERMS: Partial<Record<FindingType, string>> = {
-  username: 'handle',
-  pseudonym: 'alias',
 };
 
 export const ISSUE_TEXT: Record<string, string> = {

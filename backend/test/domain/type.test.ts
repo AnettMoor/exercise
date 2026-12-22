@@ -27,7 +27,7 @@ test('a declared ip that is not an ip falls back to the name guess', () => {
   assert.deepEqual(resolveType('IP', 'zephyr_raven92'), { type: 'username', issues: ['type_mismatch'] });
 });
 
-test('alias vs handle is only a guess, so the declared type is kept and flagged', () => {
+test('pseudonym vs username is only a guess, so the declared type is kept and flagged', () => {
   assert.deepEqual(resolveType('ALIAS', 'cobalt_harbor31'), { type: 'pseudonym', issues: ['type_mismatch'] });
 });
 
