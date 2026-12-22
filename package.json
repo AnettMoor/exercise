@@ -13,9 +13,11 @@
   "scripts": {
     "dev": "npm run dev -w Backend & npm run dev -w Frontend & wait",
     "build": "npm run build -w Frontend && npm run build -w Backend",
+    "migrate": "npm run migrate -w Backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",
+    "test:integration": "npm run test:integration -w Backend",
     "check:versions": "node scripts/check-versions.mjs"
   },
   "devDependencies": {

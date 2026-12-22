@@ -1,0 +1,125 @@
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadConfig } from '../../src/infrastructure/config.js';
+import { migrate, readMigrations, type Migration } from '../../src/infrastructure/postgres/migrate.js';
+import { createTestDatabase, type TestDatabase } from './test-database.js';
+
+let db: TestDatabase;
+let migrations: Migration[];
+
+before(async () => {
+  db = await createTestDatabase();
+  migrations = await readMigrations(loadConfig().migrationsDir);
+});
+
+after(async () => {
+  await db.drop();
+});
+
+interface FindingInput {
+  entity: string;
+  notes?: string | null;
+  lang?: 'et' | 'en' | 'unknown';
+  sourceLabel?: string | null;
+}
+
+let counter = 0;
+
+async function insertFinding({ entity, notes = null, lang = 'unknown', sourceLabel = null }: FindingInput) {
+  counter += 1;
+  const { rows } = await db.pool.query<{ id: string; entity_norm: string; notes_norm: string | null }>(
+    `INSERT INTO findings (source_id, import_key, type, type_raw, entity, entity_raw, source_label,
+                           notes, lang, exact_key, dedup_key, raw)
+     VALUES ($1, $2, 'username', 'handle', $3, $3, $4, $5, $6, $2, $2, '{}')
+     RETURNING id, entity_norm, notes_norm`,
+    [`F-${counter}`, `key-${counter}`, entity, sourceLabel, notes, lang],
+  );
+  return rows[0]!;
+}
+
+async function matches(id: string, config: 'fs_et' | 'fs_en', query: string): Promise<boolean> {
+  const { rows } = await db.pool.query<{ hit: boolean }>(
+    'SELECT tsv @@ plainto_tsquery($2::regconfig, $3) AS hit FROM findings WHERE id = $1',
+    [id, config, query],
+  );
+  return rows[0]!.hit;
+}
+
+describe('migrations', () => {
+  test('first run applies every migration', async () => {
+    const applied = await migrate(db.pool, migrations);
+    assert.deepEqual(applied, migrations.map((m) => m.version));
+  });
+
+  test('second run is a no-op', async () => {
+    assert.deepEqual(await migrate(db.pool, migrations), []);
+  });
+
+  test('a migration edited after it was applied is rejected', async () => {
+    const edited = migrations.map((m, i) => (i === 0 ? { ...m, checksum: 'edited' } : m));
+    await assert.rejects(migrate(db.pool, edited), /was changed after it was applied/);
+  });
+
+  test('an applied migration missing on disk is rejected', async () => {
+    await assert.rejects(migrate(db.pool, migrations.slice(1)), /missing on disk/);
+  });
+});
+
+describe('schema', () => {
+  test('sessions run in UTC', async () => {
+    const { rows } = await db.pool.query<{ TimeZone: string }>('SHOW timezone');
+    assert.equal(rows[0]!.TimeZone, 'UTC');
+  });
+
+  test('entity_norm and notes_norm are lowercased and unaccented by Postgres', async () => {
+    const row = await insertFinding({ entity: 'Öökull', notes: 'Šifreeritud fail leiti serverist.' });
+    assert.equal(row.entity_norm, 'ookull');
+    assert.equal(row.notes_norm, 'sifreeritud fail leiti serverist.');
+  });
+
+  test('queries normalized with f_unaccent find the generated columns', async () => {
+    await insertFinding({ entity: 'Žurnaal_99' });
+    const { rows } = await db.pool.query(
+      'SELECT 1 FROM findings WHERE entity_norm = lower(f_unaccent($1))',
+      ['ŽURNAAL_99'],
+    );
+    assert.equal(rows.length, 1);
+  });
+
+  test('Estonian notes match other inflections and unaccented queries', async () => {
+    const { id } = await insertFinding({ entity: 'x1', notes: 'Šifreeritud fail leiti serverist.', lang: 'et' });
+    assert.ok(await matches(id, 'fs_et', 'serverile'));
+    assert.ok(await matches(id, 'fs_et', 'sifreeritud'));
+  });
+
+  test('English notes match other word forms', async () => {
+    const { id } = await insertFinding({ entity: 'x2', notes: 'Registered three days before the incident.', lang: 'en' });
+    assert.ok(await matches(id, 'fs_en', 'registering incidents'));
+  });
+
+  test('notes of unknown language are indexed with both stemmers', async () => {
+    const { id } = await insertFinding({ entity: 'x3', notes: 'Kasutaja märgiti õngitsuskampaanias.' });
+    assert.ok(await matches(id, 'fs_et', 'ongitsuskampaania'));
+    assert.ok(await matches(id, 'fs_en', 'kasutaja'));
+  });
+
+  test('a finding can belong to several cases, and links go with the finding', async () => {
+    const { id } = await insertFinding({ entity: 'x4' });
+    await db.pool.query("INSERT INTO cases (id) VALUES ('C-104'), ('C-122')");
+    await db.pool.query("INSERT INTO finding_cases (finding_id, case_id) VALUES ($1, 'C-104'), ($1, 'C-122')", [id]);
+    await db.pool.query('DELETE FROM findings WHERE id = $1', [id]);
+    const { rows } = await db.pool.query('SELECT 1 FROM finding_cases WHERE finding_id = $1', [id]);
+    assert.equal(rows.length, 0);
+  });
+
+  test('case ids must be normalized before insert', async () => {
+    await assert.rejects(db.pool.query("INSERT INTO cases (id) VALUES (' c-117')"), /cases_id_check/);
+  });
+
+  test('translation table is seeded', async () => {
+    const { rows } = await db.pool.query<{ term_en: string }>(
+      "SELECT term_en FROM term_translations WHERE term_et = 'õngitsus'",
+    );
+    assert.deepEqual(rows.map((r) => r.term_en), ['phishing']);
+  });
+});

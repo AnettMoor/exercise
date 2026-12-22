@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -5,6 +6,8 @@ const envSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Relative to the working directory, which is Backend/ when run through npm.
+  MIGRATIONS_DIR: z.string().min(1).default('../Database/migrations'),
 });
 
 export interface Config {
@@ -12,6 +15,7 @@ export interface Config {
   host: string;
   port: number;
   logLevel: z.infer<typeof envSchema>['LOG_LEVEL'];
+  migrationsDir: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -19,6 +23,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }
-  const { DATABASE_URL, HOST, PORT, LOG_LEVEL } = result.data;
-  return { databaseUrl: DATABASE_URL, host: HOST, port: PORT, logLevel: LOG_LEVEL };
+  const { DATABASE_URL, HOST, PORT, LOG_LEVEL, MIGRATIONS_DIR } = result.data;
+  return {
+    databaseUrl: DATABASE_URL,
+    host: HOST,
+    port: PORT,
+    logLevel: LOG_LEVEL,
+    migrationsDir: path.resolve(MIGRATIONS_DIR),
+  };
 }
