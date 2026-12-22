@@ -72,13 +72,16 @@ class Params {
   }
 }
 
-// Every way a row can match. Each condition is answerable from an index:
-// GIN on tsv for text, GIN trigram on entity_norm / notes_norm for substring and fuzzy.
+// Every way a row can match. The conditions are ORed and the similarity scores are computed
+// per row, so Postgres scans the whole table: about 6 ms for the dataset. At a much larger
+// size this would need one indexed query per match kind (tsv GIN, trigram GIN) and a union.
 // The query text is normalized with the same f_unaccent as the stored columns (issue 63).
 // Fuzzy matching is a fallback ("did you mean"): it only applies when nothing matched
 // exactly, by text or as a substring. The vocabulary is small, so as an extra it would
 // add many unrelated near-misses (harbor.sable@... finding every other harbor/sable email).
 // A quoted phrase asks for those exact words in that order, so it turns fuzzy matching off.
+// The fallback is decided before the type filter, so the results and the type counts
+// (which ignore the type filter) always agree on whether fuzzy matches are in.
 function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: boolean): string {
   const { query, filters, view } = criteria;
   const q = params.add(query.text);
@@ -86,8 +89,10 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
   const phrases = params.add(query.phrases);
   const fuzzy = params.add(query.phrases.length === 0);
 
+  const typeFilter =
+    withTypeFilter && filters.types?.length ? `AND type = ANY (${params.add(filters.types)}::finding_type[])` : '';
+
   const where: string[] = [];
-  if (withTypeFilter && filters.types?.length) where.push(`f.type = ANY (${params.add(filters.types)}::finding_type[])`);
   if (filters.caseId === null) {
     where.push('NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)');
   } else if (filters.caseId !== undefined) {
@@ -125,9 +130,10 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
       SELECT strict.*, p.*,
         NOT m_strict AND (m_fuzzy_entity OR m_fuzzy_notes) AS m_fuzzy
       FROM strict, p
-      WHERE p.q = ''
+      WHERE (p.q = ''
          OR m_strict
-         OR ((m_fuzzy_entity OR m_fuzzy_notes) AND NOT EXISTS (SELECT 1 FROM strict s WHERE s.m_strict))
+         OR ((m_fuzzy_entity OR m_fuzzy_notes) AND NOT EXISTS (SELECT 1 FROM strict s WHERE s.m_strict)))
+        ${typeFilter}
     )`;
 }
 

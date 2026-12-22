@@ -146,6 +146,22 @@ test('a typo is found only when nothing matches exactly', async () => {
   assert.deepEqual(hit?.matchedBy, ['fuzzy']);
 });
 
+test('a typo match in one type does not appear when another type matches exactly', async () => {
+  // onyx-quill.test matches domains exactly; the typo fallback stays off under a type filter too.
+  const page = await search('onyx-quill', { filters: { types: ['username'] } });
+  assert.deepEqual([page.total, page.items.length], [0, 0]);
+  assert.equal(page.typeCounts.domain, 3);
+});
+
+test('the total always equals the number of results on a single page', async () => {
+  for (const query of ['salt_drfit73', 'onyx-quill', 'salt', 'beaconing']) {
+    for (const type of ['username', 'domain', 'pseudonym'] as const) {
+      const page = await search(query, { filters: { types: [type] }, limit: 100 });
+      assert.equal(page.total, page.items.length, `${query} / ${type}`);
+    }
+  }
+});
+
 test('timestamps come back as UTC instants', async () => {
   const [hit] = (await search('Öökull')).items;
   assert.equal(hit?.finding.observedAt?.toISOString(), '2026-09-01T10:00:00.000Z');

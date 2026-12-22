@@ -124,6 +124,15 @@ describe('search on the real dataset', { skip }, () => {
     assert.ok(inCase.total >= 1 && inCase.total <= page.total);
   });
 
+  test('the total matches the results under a type filter, also when only typos match', async () => {
+    for (const query of ['salt-drift.test', 'harbor_drift95', 'drift_salt46', 'shokolaadimees', 'beaconnig']) {
+      for (const type of ['domain', 'username', 'email', 'pseudonym'] as const) {
+        const page = await search(query, { filters: { types: [type] } });
+        assert.equal(page.total, page.items.length, `${query} / ${type}`);
+      }
+    }
+  });
+
   test('prompt-injection notes are findable and flagged', async () => {
     const page = await search('', { filters: { issue: 'suspicious_instructions' } });
     assert.equal(page.total, 4);
