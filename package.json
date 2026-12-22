@@ -14,6 +14,7 @@
     "dev": "npm run dev -w Backend & npm run dev -w Frontend & wait",
     "build": "npm run build -w Frontend && npm run build -w Backend",
     "migrate": "npm run migrate -w Backend",
+    "ingest": "npm run ingest -w Backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",

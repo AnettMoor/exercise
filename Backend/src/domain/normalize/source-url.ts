@@ -1,0 +1,44 @@
+import type { IssueFlag } from '../issues.js';
+import { rawText } from './text.js';
+
+export interface ParsedSource {
+  sourceUrl: string | null; // only http(s), safe to render as a link
+  sourceLabel: string | null; // URL host
+  sourceRaw: string | null;
+  canonical: string | null; // for the dedup key only
+  issues: IssueFlag[];
+}
+
+export function parseSource(raw: unknown): ParsedSource {
+  const sourceRaw = rawText(raw);
+  const value = sourceRaw?.trim() ?? '';
+  if (!value) {
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: null, issues: ['missing_source'] };
+  }
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    // e.g. `forum.example/thread/88`. Not prefixed with a scheme: we can't verify what was meant.
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: value, issues: ['invalid_source_url'] };
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: value, issues: ['unsafe_source_url'] };
+  }
+
+  return { sourceUrl: value, sourceLabel: url.hostname, sourceRaw, canonical: canonicalUrl(url), issues: [] };
+}
+
+// Tracking parameters and a trailing slash don't change which page a URL points to.
+export function canonicalUrl(url: URL): string {
+  const copy = new URL(url.href);
+  for (const key of [...copy.searchParams.keys()]) {
+    if (key.toLowerCase().startsWith('utm_')) copy.searchParams.delete(key);
+  }
+  if (copy.pathname.length > 1 && copy.pathname.endsWith('/')) {
+    copy.pathname = copy.pathname.replace(/\/+$/, '');
+  }
+  return copy.href;
+}

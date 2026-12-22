@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=../.env dist/main.js",
     "migrate": "tsx --env-file-if-exists=../.env src/migrate.ts",
+    "ingest": "tsx --env-file-if-exists=../.env src/ingest.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"test/{domain,application,interfaces}/**/*.test.ts\"",
     "test:integration": "tsx --env-file-if-exists=../.env --test \"test/integration/**/*.test.ts\""

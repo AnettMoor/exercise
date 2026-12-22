@@ -1,0 +1,65 @@
+import type { CleanFinding } from '../finding.js';
+import type { IssueFlag } from '../issues.js';
+import { parseCaseIds } from './case-id.js';
+import { displayEntity, trimEntity } from './entity.js';
+import { canonicalJson, sha256 } from './hash.js';
+import { detectLanguage } from './language.js';
+import { cleanNotes } from './notes.js';
+import { parseSource } from './source-url.js';
+import { rawText } from './text.js';
+import { parseTimestamp } from './timestamp.js';
+import { resolveType } from './type.js';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Never throws and never drops a record: whatever is wrong ends up in `issues`.
+export function cleanFinding(raw: unknown): CleanFinding {
+  const record = isRecord(raw) ? raw : {};
+  const issues: IssueFlag[] = isRecord(raw) ? [] : ['malformed_record'];
+
+  const sourceId = rawText(record['id'])?.trim() ?? '';
+  if (!sourceId) issues.push('missing_source_id');
+
+  const { entity: trimmed, entityRaw } = trimEntity(record['entity']);
+  if (!trimmed) issues.push('missing_entity');
+
+  const typed = resolveType(record['type'], trimmed);
+  const entity = displayEntity(trimmed, typed.type);
+  const time = parseTimestamp(record['observedAt']);
+  const cases = parseCaseIds(record['caseId']);
+  const source = parseSource(record['sourceUrl']);
+  const notes = cleanNotes(record['notes']);
+  issues.push(...typed.issues, ...time.issues, ...cases.issues, ...source.issues, ...notes.issues);
+
+  const withoutId = Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'id'));
+
+  return {
+    sourceId,
+    importKey: sha256(canonicalJson(raw)),
+    exactKey: sha256(canonicalJson(isRecord(raw) ? withoutId : raw)),
+    // Near copies share this: same thing, seen at the same time, at the same place, in the same cases.
+    dedupKey: JSON.stringify([
+      typed.type,
+      entity.toLowerCase(),
+      source.canonical ?? '',
+      time.observedAt?.toISOString() ?? time.observedRaw ?? '',
+      [...cases.caseIds].sort(),
+    ]),
+    type: typed.type,
+    typeRaw: rawText(record['type']) ?? '',
+    entity,
+    entityRaw,
+    sourceLabel: source.sourceLabel,
+    sourceUrl: source.sourceUrl,
+    sourceRaw: source.sourceRaw,
+    observedAt: time.observedAt,
+    observedRaw: time.observedRaw,
+    notes: notes.notes,
+    lang: detectLanguage(notes.notes, trimmed),
+    caseIds: cases.caseIds,
+    issues,
+    raw,
+  };
+}
