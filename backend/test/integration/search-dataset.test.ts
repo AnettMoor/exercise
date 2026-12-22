@@ -89,6 +89,22 @@ describe('search on the real dataset', { skip }, () => {
     assert.ok(page.items[0]?.finding.entity.startsWith('0xc00857d6'));
   });
 
+  test('source id: the start of an id while typing, the whole id first', async () => {
+    const typing = await search('F-1040');
+    assert.equal(typing.total, 11);
+    assert.ok(typing.items.every((h) => h.finding.sourceId.startsWith('F-1040') && h.matchedBy.includes('source_id')));
+
+    // F-10401 is used by two unrelated findings, both are returned
+    for (const query of ['F-10401', 'f-10401', ' F-10401 ']) {
+      const whole = await search(query);
+      assert.equal(whole.total, 2, query);
+      assert.deepEqual(new Set(whole.items.map((h) => h.finding.type)), new Set(['ip', 'username']));
+    }
+
+    const short = await search('F-');
+    assert.ok(short.items.every((h) => !h.matchedBy.includes('source_id')));
+  });
+
   test('typos: beaconnig and shokolaadimees', async () => {
     const beacon = await search('beaconnig');
     assert.equal(beacon.total, 93);

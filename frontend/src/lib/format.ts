@@ -40,6 +40,7 @@ export const WARNING_ISSUES = new Set(['suspicious_instructions', 'html_in_notes
 
 export const MATCH_TEXT: Record<MatchKind, string> = {
   exact_entity: 'exact entity',
+  source_id: 'source id',
   text: 'words',
   entity_substring: 'part of entity',
   notes_substring: 'part of notes',
