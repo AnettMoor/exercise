@@ -8,13 +8,14 @@ CREATE FUNCTION like_escape(text) RETURNS text
 
 -- One query word: matched in Estonian and English, as a prefix (the Estonian stemmer
 -- leaves `server` but stems `serverist` to `serveri`), plus its translations.
--- Words shorter than 3 characters are matched whole: as a prefix they would match almost anything.
+-- Words shorter than 3 characters are matched whole, except the word still being typed
+-- (`last`), which is always a prefix so results narrow letter by letter.
 -- `word` must contain only letters and digits; the application guarantees that.
-CREATE FUNCTION search_word_query(word text) RETURNS tsquery
+CREATE FUNCTION search_word_query(word text, last boolean) RETURNS tsquery
   LANGUAGE plpgsql STABLE PARALLEL SAFE STRICT
 AS $$
 DECLARE
-  suffix text := CASE WHEN length(word) >= 3 THEN ':*' ELSE '' END;
+  suffix text := CASE WHEN last OR length(word) >= 3 THEN ':*' ELSE '' END;
   result tsquery;
   translation record;
 BEGIN
@@ -36,9 +37,11 @@ DECLARE
   result tsquery;
   part_query tsquery;
   part text;
+  n int := 0;
 BEGIN
   FOREACH part IN ARRAY coalesce(words, '{}') LOOP
-    part_query := search_word_query(part);
+    n := n + 1;
+    part_query := search_word_query(part, n = cardinality(words));
     result := CASE WHEN result IS NULL THEN part_query ELSE result && part_query END;
   END LOOP;
   FOREACH part IN ARRAY coalesce(phrases, '{}') LOOP

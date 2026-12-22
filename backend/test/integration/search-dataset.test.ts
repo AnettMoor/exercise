@@ -98,6 +98,14 @@ describe('search on the real dataset', { skip }, () => {
     assert.ok(alias.items.every((h) => h.finding.entity === 'Šokolaadimees'));
   });
 
+  test('search as you type: phis already finds all phishing findings, then narrows', async () => {
+    const phishing = (await search('phishing', { view: 'unique' })).total;
+    assert.equal((await search('phis', { view: 'unique' })).total, phishing);
+    const kit = (await search('phishing kit', { view: 'unique' })).total;
+    assert.equal((await search('phishing ki', { view: 'unique' })).total, kit);
+    assert.ok(kit < phishing);
+  });
+
   test('a phrase must match in order', async () => {
     assert.equal((await search('"leaked chat"')).total, 93);
     assert.equal((await search('"chat leaked"')).total, 0);

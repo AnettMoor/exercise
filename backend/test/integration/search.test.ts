@@ -56,6 +56,26 @@ test('a quoted phrase turns off near-miss matching', async () => {
   assert.deepEqual(await ids('"beaconing every"'), ['F-1']);
 });
 
+test('search as you type: every prefix of the query already finds the finding', async () => {
+  const input = 'phishing kit';
+  for (let i = 1; i <= input.length; i++) {
+    const found = await ids(input.slice(0, i));
+    assert.ok(found.includes('F-6'), `${input.slice(0, i)}: ${found.join(',')}`);
+  }
+  assert.deepEqual(await ids('phishing ki', { view: 'unique' }), ['F-6']); // ki as the start of kit, not a whole word
+});
+
+test('only the last word is a prefix; a short finished word is matched whole', async () => {
+  const typing = await search('every b');
+  assert.deepEqual(typing.items.map((h) => [h.finding.sourceId, h.matchedBy.includes('text')]), [['F-1', true]]);
+  const finished = await search('b every');
+  assert.ok(finished.items.every((h) => !h.matchedBy.includes('text')));
+});
+
+test('an unclosed quote while typing is searched as words', async () => {
+  assert.deepEqual(await ids('"beaconing ev'), ['F-1']);
+});
+
 test('LIKE wildcards in the query match literally', async () => {
   assert.deepEqual(await ids('t_d'), ['F-1']); // not saltXdrift73
   assert.deepEqual(await ids('100%'), ['F-2']);
