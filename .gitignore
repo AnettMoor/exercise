@@ -58,8 +58,8 @@ Thumbs.db
 *.swp
 *~
 
-# Claude Code local settings
-.claude/settings.local.json
+# Claude Code
+.claude/
 
 # Local working notes
 Notes/
