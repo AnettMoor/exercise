@@ -17,6 +17,28 @@ const layerRules = [
   rules: { 'no-restricted-imports': ['error', { patterns: forbidden.map(layer) }] },
 }));
 
+const noDangerousHtml = {
+  selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  message: 'dangerouslySetInnerHTML is banned. Render data as text.',
+};
+
+// No URL from the data may ever become clickable: sources can be malicious.
+// In-app navigation goes through InternalLink, the only file allowed a computed href.
+const noDataLinks = [
+  {
+    selector: "JSXAttribute[name.name=/^(href|formAction|action)$/] > JSXExpressionContainer",
+    message: 'Computed links are banned: source URLs must never be clickable. Use <InternalLink> for app routes.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='window'][callee.property.name='open']",
+    message: 'window.open is banned: source URLs must never be opened from the app.',
+  },
+  {
+    selector: "AssignmentExpression[left.property.name='href']",
+    message: 'Setting location.href is banned. Use the hash router.',
+  },
+];
+
 export default tseslint.config(
   { ignores: ['**/dist/', '**/node_modules/'] },
   js.configs.recommended,
@@ -33,13 +55,11 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       // The data contains script payloads. All text goes through JSX escaping.
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'dangerouslySetInnerHTML is banned. Render data as text.',
-        },
-      ],
+      'no-restricted-syntax': ['error', noDangerousHtml, ...noDataLinks],
     },
+  },
+  {
+    files: ['Frontend/src/components/InternalLink.tsx'],
+    rules: { 'no-restricted-syntax': ['error', noDangerousHtml] },
   },
 );

@@ -1,8 +1,10 @@
 import type { IssueFlag } from '../issues.js';
 import { rawText } from './text.js';
 
+// Source URLs are never rendered as clickable links, whatever their scheme: an OSINT
+// source can be a phishing page or exploit kit. They are shown as text to copy.
 export interface ParsedSource {
-  sourceUrl: string | null; // only http(s), safe to render as a link
+  sourceUrl: string | null; // a well-formed http(s) URL, otherwise NULL
   sourceLabel: string | null; // URL host
   sourceRaw: string | null;
   canonical: string | null; // for the dedup key only

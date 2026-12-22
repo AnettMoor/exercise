@@ -39,6 +39,14 @@ Each finding gets its own generated id (UUID), which is used as the primary key 
 
 The ids in the data are not unique. Two ids appear twice: `F-10578` is used by two unrelated findings (a wallet and a domain), and `F-10401` by two others (an IP address and a handle). All four findings are kept, and searching for an id returns both findings that use it. In both cases the two findings come from different sources, which suggests the ids are numbered per source rather than globally. Since that cannot be confirmed from the data, the source id is not used as a key.
 
+### Source links
+
+The task asks for each result to link to its source. Source URLs are shown, but never as clickable links. Any source can be a phishing page or an exploit kit, including an ordinary `https` address, and an analyst should open it on purpose in an isolated browser, not by a stray click.
+
+Every source URL is defanged before it leaves the server, in the REST API and the MCP tools alike: `https://chat.example/65984` becomes `hxxps[://]chat[.]example/65984`. The UI shows that form with its host (`chat.example`) as a label, and the copy button copies the defanged form too. Pasted into a ticket, a chat or a report, it stays a piece of text instead of turning back into a live link. Opening a source means restoring the URL by hand, which is the deliberate step it should be. The original URL is kept unchanged in the database.
+
+The data also contains sources that are not web pages at all: `javascript:` and `data:` URLs, an address without a scheme, and an empty value. These are flagged and shown with the reason. An address without a scheme is not completed with `https://`, since what was meant cannot be verified.
+
 ## Cross-language search
 
 This project uses PostgreSQL full-text search with Estonian and English stemming, combined with a hand-maintained translation table for searching across the two languages.
