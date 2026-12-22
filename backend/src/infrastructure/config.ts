@@ -6,9 +6,9 @@ const envSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  // Relative to the working directory, which is Backend/ when run through npm.
-  MIGRATIONS_DIR: z.string().min(1).default('../Database/migrations'),
-  DATA_PATH: z.string().min(1).default('../Database/findings.json'),
+  // Relative to the working directory, which is backend/ when run through npm.
+  MIGRATIONS_DIR: z.string().min(1).default('../database/migrations'),
+  DATA_PATH: z.string().min(1).default('../database/findings.json'),
 });
 
 export interface Config {

@@ -3,7 +3,7 @@ node_modules/
 .npm/
 .pnpm-store/
 
-# Build output (tsc → Backend/dist, Vite → Frontend/dist)
+# Build output (tsc → backend/dist, Vite → frontend/dist)
 dist/
 dist-ssr/
 build/
@@ -37,9 +37,9 @@ pnpm-debug.log*
 *.key
 
 # PostgreSQL local data and dumps
-# (migrations in Database/migrations/*.sql and Database/findings.json ARE tracked)
+# (migrations in database/migrations/*.sql and database/findings.json ARE tracked)
 pgdata/
-Database/pgdata/
+database/pgdata/
 *.dump
 *.backup
 *.sql.gz

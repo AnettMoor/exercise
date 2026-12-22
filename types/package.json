@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Types shared by Backend and Frontend. Type-only, import with `import type`.",
+  "description": "Types shared by the backend and frontend. Type-only, import with `import type`.",
   "exports": {
     ".": {
       "types": "./src/index.ts"

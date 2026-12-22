@@ -8,10 +8,10 @@ import globals from 'globals';
 const layer = (name) => ({ regex: `(^|/)${name}(/|$)`, message: `This layer must not import from ${name}/.` });
 
 const layerRules = [
-  { files: ['Backend/src/domain/**'], forbidden: ['application', 'infrastructure', 'interfaces'] },
-  { files: ['Backend/src/application/**'], forbidden: ['infrastructure', 'interfaces'] },
-  { files: ['Backend/src/infrastructure/**'], forbidden: ['interfaces'] },
-  { files: ['Backend/src/interfaces/**'], forbidden: ['infrastructure'] },
+  { files: ['backend/src/domain/**'], forbidden: ['application', 'infrastructure', 'interfaces'] },
+  { files: ['backend/src/application/**'], forbidden: ['infrastructure', 'interfaces'] },
+  { files: ['backend/src/infrastructure/**'], forbidden: ['interfaces'] },
+  { files: ['backend/src/interfaces/**'], forbidden: ['infrastructure'] },
 ].map(({ files, forbidden }) => ({
   files,
   rules: { 'no-restricted-imports': ['error', { patterns: forbidden.map(layer) }] },
@@ -44,12 +44,12 @@ export default tseslint.config(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['Backend/**/*.ts', 'scripts/**/*.mjs', 'eslint.config.js'],
+    files: ['backend/**/*.ts', 'scripts/**/*.mjs', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
   ...layerRules,
   {
-    files: ['Frontend/**/*.{ts,tsx}'],
+    files: ['frontend/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -59,7 +59,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['Frontend/src/components/InternalLink.tsx'],
+    files: ['frontend/src/components/InternalLink.tsx'],
     rules: { 'no-restricted-syntax': ['error', noDangerousHtml] },
   },
 );
