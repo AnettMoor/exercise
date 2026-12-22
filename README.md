@@ -1,1 +1,48 @@
 # exercise
+
+## Backend architecture
+
+The backend follows clean architecture, split into four layers: domain, application, infrastructure and interfaces.
+
+- **Domain:** data entities and data cleaning rules
+- **Application:** use cases (search, get finding, list cases)
+- **Infrastructure:** PostgreSQL, file reading, configuration
+- **Interfaces:** REST API, MCP server, CLI
+
+Dependencies only point inward.
+
+The main reason is that the REST API and the MCP server must return the same results. Both call the same use cases, so the search logic exists in one place. It also keeps the data cleaning rules testable without a database.
+
+The structure is kept deliberately light. Interfaces exist only at real boundaries, there is no dependency injection framework, and everything is wired together in a single `main.ts`. The repository does not pretend the database is replaceable, since search relies on PostgreSQL-specific features. The frontend is a plain React app and does not use this layering.
+
+## Data storage
+
+This project stores the findings in PostgreSQL 18.
+
+PostgreSQL was chosen over keeping the data in memory so that the project can scale in the future. The API stays stateless, so more instances can run against the same data, and the indexes keep search fast as the dataset grows. It also provides the Estonian and English stemming used for search, so no separate search engine is needed.
+
+### Timestamps
+
+The `observedAt` field is taken to mean the time the source saw the finding, not the time it was entered into the system. The time of import is stored separately.
+
+### Copies
+
+The data contains 30 findings that were collected twice. Six are identical apart from their id. The other 24 differ only in formatting, such as tracking parameters in the URL, a trailing slash, a different timestamp format or letter case. No copy is deleted or merged in the database.
+
+Copies are handled with a toggle in the search view, so that no collected data is lost whatever view is used. "All results", the default, lists every record as collected. "Unique results" groups copies into a single row marked with the number of records, and expanding the row shows each record and how they differ.
+
+### Finding ids
+
+Each finding gets its own generated id (UUID), which is used as the primary key and in URLs. The id from the data is kept in a separate `source_id` field.
+
+The ids in the data are not unique. Two ids appear twice: `F-10578` is used by two unrelated findings (a wallet and a domain), and `F-10401` by two others (an IP address and a handle). All four findings are kept, and searching for an id returns both findings that use it. In both cases the two findings come from different sources, which suggests the ids are numbered per source rather than globally. Since that cannot be confirmed from the data, the source id is not used as a key.
+
+## Cross-language search
+
+This project uses PostgreSQL full-text search with Estonian and English stemming, combined with a hand-maintained translation table for searching across the two languages.
+
+Each note's language is detected at import, and the note is indexed with the matching stemmer, so different word forms match each other (`serverist` and `serverile`, `registered` and `registering`). Notes are written in Estonian or English, often saying the same thing in either language (`phishing` / `õngitsuskampaanias`). Stemming only works within one language, so queries are also expanded through a small translation table of domain terms (`phishing` = `õngitsus`, `domain` = `domeen`, `password` = `parool`, ...).
+
+This favours accuracy over maintainability. Every cross-language match comes from a known term pair, so results are predictable and can be highlighted, and nothing leaves the server. The cost is coverage and upkeep: only listed terms are translated, and the table has to be extended by hand as the vocabulary or the number of languages grows. With the limited vocabulary in this dataset that is a reasonable trade.
+
+Machine translation was ruled out because it needs either an external service or a heavy self-hosted model. Multilingual embeddings would remove the need for a table, but they are imprecise on exact indicators, always return some result, and cannot explain a match. If the table becomes hard to maintain, a self-hosted embedding model could be added as a secondary "possibly related" signal, after measuring its accuracy against known queries.
