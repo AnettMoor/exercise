@@ -1,0 +1,65 @@
+# Dependencies
+node_modules/
+.npm/
+.pnpm-store/
+
+# Build output (tsc → Backend/dist, Vite → Frontend/dist)
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# Vite
+.vite/
+*.local
+vite.config.*.timestamp-*
+
+# Lint / test caches and reports
+.eslintcache
+coverage/
+.nyc_output/
+test-results/
+junit*.xml
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment / secrets 
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# PostgreSQL local data and dumps
+# (migrations in Database/migrations/*.sql and Database/findings.json ARE tracked)
+pgdata/
+Database/pgdata/
+*.dump
+*.backup
+*.sql.gz
+
+# Podman / compose local overrides
+compose.override.yaml
+compose.override.yml
+docker-compose.override.yml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Local working notes
+Notes/
