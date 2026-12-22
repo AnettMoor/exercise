@@ -4,6 +4,6 @@
 export function defangUrl(value: string): string {
   return value
     .replace(/^(\s*)http/i, (_, space: string) => `${space}hxxp`)
-    .replace(/^([^:/\s]*):(\/\/)?/, (_, scheme: string, slashes?: string) => `${scheme}[:${slashes ?? ''}]`)
+    .replace(/^(\s*[^:/\s]*):(\/\/)?/, (_, scheme: string, slashes?: string) => `${scheme}[:${slashes ?? ''}]`)
     .replaceAll('.', '[.]');
 }
