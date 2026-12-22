@@ -1,0 +1,29 @@
+{
+  "name": "findings-search",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "Types",
+    "Backend",
+    "Frontend"
+  ],
+  "engines": {
+    "node": ">=26.8.1 <27"
+  },
+  "scripts": {
+    "dev": "npm run dev -w Backend & npm run dev -w Frontend & wait",
+    "build": "npm run build -w Frontend && npm run build -w Backend",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm test --workspaces --if-present",
+    "check:versions": "node scripts/check-versions.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  }
+}
