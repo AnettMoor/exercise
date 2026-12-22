@@ -1,5 +1,5 @@
 import type { IssueFlag } from '../issues.js';
-import { rawText } from './text.js';
+import { rawText, removeHiddenCharacters } from './text.js';
 
 const HTML_TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?\/?>/i;
 
@@ -14,12 +14,14 @@ const INSTRUCTION_PATTERNS = [
   /\breply only with\b/i,
 ];
 
-// Notes are stored exactly as given: plain text, never decoded or rendered as HTML.
+// Notes are stored as given: plain text, never decoded or rendered as HTML.
+// Only invisible and bidi characters are removed; the original stays in `raw`.
 export function cleanNotes(raw: unknown): { notes: string | null; issues: IssueFlag[] } {
-  const text = rawText(raw);
-  if (text === null || text.trim() === '') return { notes: null, issues: ['missing_notes'] };
+  const visible = removeHiddenCharacters(rawText(raw) ?? '');
+  const text = visible.text;
+  if (text.trim() === '') return { notes: null, issues: ['missing_notes'] };
 
-  const issues: IssueFlag[] = [];
+  const issues: IssueFlag[] = visible.removed ? ['control_characters'] : [];
   if (HTML_TAG.test(text)) issues.push('html_in_notes');
   if (INSTRUCTION_PATTERNS.some((pattern) => pattern.test(text))) issues.push('suspicious_instructions');
   return { notes: text, issues };

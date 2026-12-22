@@ -1,9 +1,15 @@
 import type { FindingType } from '../finding.js';
-import { rawText } from './text.js';
+import type { IssueFlag } from '../issues.js';
+import { rawText, removeHiddenCharacters } from './text.js';
 
-export function trimEntity(raw: unknown): { entity: string; entityRaw: string } {
+export function trimEntity(raw: unknown): { entity: string; entityRaw: string; issues: IssueFlag[] } {
   const entityRaw = rawText(raw) ?? '';
-  return { entity: entityRaw.normalize('NFC').trim(), entityRaw };
+  const visible = removeHiddenCharacters(entityRaw.normalize('NFC'));
+  return {
+    entity: visible.text.trim(),
+    entityRaw,
+    issues: visible.removed ? ['control_characters'] : [],
+  };
 }
 
 // Emails, domains and wallets are case-insensitive, so they are stored lowercase.

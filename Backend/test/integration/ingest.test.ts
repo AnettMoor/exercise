@@ -117,8 +117,30 @@ test('re-running after the duplicate flag was set still reports unchanged', asyn
 });
 
 test('every run is recorded', async () => {
-  const { rows } = await db.pool.query<{ count: number }>('SELECT count(*)::int AS count FROM ingest_runs');
+  const { rows } = await db.pool.query<{ count: number }>('SELECT count(*)::int AS count FROM ingest_runs WHERE finished_at IS NOT NULL');
   assert.equal(rows[0]?.count, fileCounter);
+});
+
+test('each finding records the import that first brought it in', async () => {
+  const { rows } = await db.pool.query<{ source_id: string; file: string }>(
+    `SELECT f.source_id, r.file FROM findings f JOIN ingest_runs r ON r.id = f.first_ingest_run_id
+     WHERE f.source_id IN ('F-10327', 'F-20099') ORDER BY f.source_id`,
+  );
+  // F-10327 came in with file 1 and was re-imported several times since; F-20099 with file 4.
+  assert.deepEqual(rows.map((r) => [r.source_id, path.basename(r.file)]), [
+    ['F-10327', 'findings-1.json'],
+    ['F-20099', 'findings-4.json'],
+  ]);
+});
+
+test('finding ids survive a rebuild of the database', async () => {
+  const before = await db.pool.query<{ id: string; source_id: string }>('SELECT id, source_id FROM findings ORDER BY id');
+  await db.pool.query('TRUNCATE findings, finding_cases, ingest_runs CASCADE');
+  await ingest([first, second]);
+  await ingest([{ ...first, id: 'F-20099', observedAt: '2026-09-10T11:11:30Z', sourceUrl: 'https://archive.example/74361/' }]);
+  await ingest([{ ...second, entity: 'tundra-ember.test', type: 'domain', caseId: 'C-116' }]);
+  const afterwards = await db.pool.query<{ id: string; source_id: string }>('SELECT id, source_id FROM findings ORDER BY id');
+  assert.deepEqual(afterwards.rows, before.rows);
 });
 
 test('a failure in a later batch leaves nothing behind (issue 61)', async () => {

@@ -1,5 +1,5 @@
 import type { IssueFlag } from '../issues.js';
-import { rawText } from './text.js';
+import { rawText, removeHiddenCharacters } from './text.js';
 
 // Source URLs are never rendered as clickable links, whatever their scheme: an OSINT
 // source can be a phishing page or exploit kit. They are shown as text to copy.
@@ -13,9 +13,11 @@ export interface ParsedSource {
 
 export function parseSource(raw: unknown): ParsedSource {
   const sourceRaw = rawText(raw);
-  const value = sourceRaw?.trim() ?? '';
+  const visible = removeHiddenCharacters(sourceRaw ?? '');
+  const value = visible.text.trim();
+  const hidden: IssueFlag[] = visible.removed ? ['control_characters'] : [];
   if (!value) {
-    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: null, issues: ['missing_source'] };
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: null, issues: [...hidden, 'missing_source'] };
   }
 
   let url: URL;
@@ -23,14 +25,14 @@ export function parseSource(raw: unknown): ParsedSource {
     url = new URL(value);
   } catch {
     // e.g. `forum.example/thread/88`. Not prefixed with a scheme: we can't verify what was meant.
-    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: value, issues: ['invalid_source_url'] };
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: value, issues: [...hidden, 'invalid_source_url'] };
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: value, issues: ['unsafe_source_url'] };
+    return { sourceUrl: null, sourceLabel: null, sourceRaw, canonical: value, issues: [...hidden, 'unsafe_source_url'] };
   }
 
-  return { sourceUrl: value, sourceLabel: url.hostname, sourceRaw, canonical: canonicalUrl(url), issues: [] };
+  return { sourceUrl: value, sourceLabel: url.hostname, sourceRaw, canonical: canonicalUrl(url), issues: hidden };
 }
 
 // Tracking parameters and a trailing slash don't change which page a URL points to.

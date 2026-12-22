@@ -9,7 +9,7 @@ const IMPORT_LOCK_KEY = 4_217_004;
 // Rows travel as one jsonb parameter per batch, so the statement has one parameter
 // however many rows it holds (Postgres allows at most 65535 per statement).
 const RECORD_COLUMNS = `
-  source_id text, import_key text, type finding_type, type_raw text, entity text, entity_raw text,
+  id uuid, source_id text, import_key text, type finding_type, type_raw text, entity text, entity_raw text,
   source_label text, source_url text, source_raw text, observed_at timestamptz, observed_raw text,
   notes text, lang text, exact_key text, dedup_key text, issues text[], raw jsonb`;
 
@@ -19,9 +19,10 @@ const COLUMN_NAMES = `
 
 // `issues` is compared without the flags this class sets itself after the insert,
 // so a re-run of the same file reports its rows as unchanged.
+// id and first_ingest_run_id are set on insert only and never updated.
 const UPSERT = `
-  INSERT INTO findings (${COLUMN_NAMES})
-  SELECT ${COLUMN_NAMES} FROM jsonb_to_recordset($1::jsonb) AS r(${RECORD_COLUMNS})
+  INSERT INTO findings (id, ${COLUMN_NAMES}, first_ingest_run_id)
+  SELECT id, ${COLUMN_NAMES}, $2 FROM jsonb_to_recordset($1::jsonb) AS r(${RECORD_COLUMNS})
   ON CONFLICT (import_key) DO UPDATE SET
     source_id = EXCLUDED.source_id, type = EXCLUDED.type, type_raw = EXCLUDED.type_raw,
     entity = EXCLUDED.entity, entity_raw = EXCLUDED.entity_raw, source_label = EXCLUDED.source_label,
@@ -68,6 +69,12 @@ export class PostgresFindingRepository implements FindingRepository {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock($1)', [IMPORT_LOCK_KEY]);
 
+      const { rows: [runRow] } = await client.query<{ id: string }>(
+        'INSERT INTO ingest_runs (file, started_at) VALUES ($1, $2) RETURNING id',
+        [run.location, run.startedAt],
+      );
+      const runId = runRow!.id;
+
       const caseIds = [...new Set(findings.flatMap((finding) => finding.caseIds))];
       await client.query('INSERT INTO cases (id) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING', [caseIds]);
 
@@ -75,7 +82,7 @@ export class PostgresFindingRepository implements FindingRepository {
       let updated = 0;
       for (let start = 0; start < findings.length; start += BATCH_SIZE) {
         const batch = findings.slice(start, start + BATCH_SIZE);
-        const { rows } = await client.query<{ inserted: boolean }>(UPSERT, [JSON.stringify(batch.map(toRecord))]);
+        const { rows } = await client.query<{ inserted: boolean }>(UPSERT, [JSON.stringify(batch.map(toRecord)), runId]);
         for (const row of rows) {
           if (row.inserted) inserted += 1;
           else updated += 1;
@@ -98,9 +105,9 @@ export class PostgresFindingRepository implements FindingRepository {
 
       const issueCounts = sharedSourceIds > 0 ? { ...run.issueCounts, duplicate_source_id: sharedSourceIds } : run.issueCounts;
       await client.query(
-        `INSERT INTO ingest_runs (file, started_at, finished_at, total, inserted, updated, issues)
-         VALUES ($1, $2, now(), $3, $4, $5, $6)`,
-        [run.location, run.startedAt, findings.length, inserted, updated, JSON.stringify(issueCounts)],
+        `UPDATE ingest_runs SET finished_at = now(), total = $2, inserted = $3, updated = $4, issues = $5
+         WHERE id = $1`,
+        [runId, findings.length, inserted, updated, JSON.stringify(issueCounts)],
       );
 
       await client.query('COMMIT');
@@ -141,6 +148,7 @@ export class PostgresFindingRepository implements FindingRepository {
 
 function toRecord(finding: CleanFinding) {
   return {
+    id: finding.id,
     source_id: finding.sourceId,
     import_key: finding.importKey,
     type: finding.type,

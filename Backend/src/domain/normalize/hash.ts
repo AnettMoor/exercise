@@ -20,3 +20,14 @@ function sortKeys(value: unknown): unknown {
 export function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
+
+// A finding's id is derived from its import key, so the same record gets the same id on
+// every machine and after every rebuild, and shared links to findings keep working.
+// Format: UUID version 8 (RFC 9562, custom), built from SHA-256.
+export function findingId(importKey: string): string {
+  const hex = sha256(`finding:${importKey}`).slice(0, 32).split('');
+  hex[12] = '8';
+  hex[16] = ((parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16);
+  const h = hex.join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

@@ -18,7 +18,26 @@ test('case ids: invalid values are dropped and flagged, repeats collapse', () =>
 });
 
 test('entities are trimmed, the raw value is kept (F-20017)', () => {
-  assert.deepEqual(trimEntity('  Öökull '), { entity: 'Öökull', entityRaw: '  Öökull ' });
+  assert.deepEqual(trimEntity('  Öökull '), { entity: 'Öökull', entityRaw: '  Öökull ', issues: [] });
+});
+
+test('bidi overrides and zero-width characters are removed from entities and flagged', () => {
+  // U+202E makes `evil.example` display reversed; U+200B hides inside an indicator.
+  assert.deepEqual(trimEntity('‮elpmaxe.live'), { entity: 'elpmaxe.live', entityRaw: '‮elpmaxe.live', issues: ['control_characters'] });
+  assert.equal(trimEntity('salt​_drift73').entity, 'salt_drift73');
+  assert.equal(trimEntity('﻿Öökull').entity, 'Öökull');
+});
+
+test('control characters are removed from notes, newlines and tabs are kept', () => {
+  assert.deepEqual(cleanNotes('Seen\u0002 twice\u0003.'), { notes: 'Seen twice.', issues: ['control_characters'] });
+  assert.deepEqual(cleanNotes('Line one\nline two\ttabbed'), { notes: 'Line one\nline two\ttabbed', issues: [] });
+  assert.deepEqual(cleanNotes('​⁦'), { notes: null, issues: ['missing_notes'] });
+});
+
+test('hidden characters are removed from sources before parsing', () => {
+  const source = parseSource('https://chat.example/‮1');
+  assert.equal(source.sourceUrl, 'https://chat.example/1');
+  assert.deepEqual(source.issues, ['control_characters']);
 });
 
 test('emails, domains and wallets are lowercased, names keep their case', () => {

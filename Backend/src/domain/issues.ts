@@ -15,6 +15,7 @@ export const ISSUE_FLAGS = [
   'missing_notes',
   'html_in_notes',
   'suspicious_instructions', // text aimed at an LLM reading the data
+  'control_characters', // invisible or bidi characters removed from entity, notes or source
   'duplicate_source_id', // another record has the same id; set by the repository across all rows
 ] as const;
 

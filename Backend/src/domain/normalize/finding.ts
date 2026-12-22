@@ -2,7 +2,7 @@ import type { CleanFinding } from '../finding.js';
 import type { IssueFlag } from '../issues.js';
 import { parseCaseIds } from './case-id.js';
 import { displayEntity, trimEntity } from './entity.js';
-import { canonicalJson, sha256 } from './hash.js';
+import { canonicalJson, findingId, sha256 } from './hash.js';
 import { detectLanguage } from './language.js';
 import { cleanNotes } from './notes.js';
 import { parseSource } from './source-url.js';
@@ -22,7 +22,8 @@ export function cleanFinding(raw: unknown): CleanFinding {
   const sourceId = rawText(record['id'])?.trim() ?? '';
   if (!sourceId) issues.push('missing_source_id');
 
-  const { entity: trimmed, entityRaw } = trimEntity(record['entity']);
+  const { entity: trimmed, entityRaw, issues: entityIssues } = trimEntity(record['entity']);
+  issues.push(...entityIssues);
   if (!trimmed) issues.push('missing_entity');
 
   const typed = resolveType(record['type'], trimmed);
@@ -34,10 +35,12 @@ export function cleanFinding(raw: unknown): CleanFinding {
   issues.push(...typed.issues, ...time.issues, ...cases.issues, ...source.issues, ...notes.issues);
 
   const withoutId = Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'id'));
+  const importKey = sha256(canonicalJson(raw));
 
   return {
+    id: findingId(importKey),
     sourceId,
-    importKey: sha256(canonicalJson(raw)),
+    importKey,
     exactKey: sha256(canonicalJson(isRecord(raw) ? withoutId : raw)),
     // Near copies share this: same thing, seen at the same time, at the same place, in the same cases.
     dedupKey: JSON.stringify([
@@ -59,7 +62,7 @@ export function cleanFinding(raw: unknown): CleanFinding {
     notes: notes.notes,
     lang: detectLanguage(notes.notes, trimmed),
     caseIds: cases.caseIds,
-    issues,
+    issues: [...new Set(issues)],
     raw,
   };
 }

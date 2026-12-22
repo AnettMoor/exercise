@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanFinding } from '../../src/domain/normalize/finding.js';
-import { canonicalJson } from '../../src/domain/normalize/hash.js';
+import { canonicalJson, findingId } from '../../src/domain/normalize/hash.js';
 
 // Real pairs from the data: an original and its re-ingested copy.
 const original = {
@@ -34,6 +34,25 @@ test('canonical JSON sorts keys at every level', () => {
 test('key order does not change the import key (issue 57)', () => {
   const reordered = Object.fromEntries(Object.entries(original).reverse());
   assert.equal(cleanFinding(reordered).importKey, cleanFinding(original).importKey);
+});
+
+test('finding ids are stable UUIDs derived from the import key', () => {
+  const id = findingId('abc');
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(findingId('abc'), id);
+  assert.notEqual(findingId('abd'), id);
+});
+
+test('the same record always gets the same id, whatever its key order', () => {
+  const reordered = Object.fromEntries(Object.entries(original).reverse());
+  assert.equal(cleanFinding(original).id, cleanFinding(structuredClone(original)).id);
+  assert.equal(cleanFinding(reordered).id, cleanFinding(original).id);
+  assert.notEqual(cleanFinding({ ...original, id: 'F-20099' }).id, cleanFinding(original).id);
+});
+
+test('a flag raised by several fields is listed once', () => {
+  const finding = cleanFinding({ ...original, entity: '​ember.zephyr@quill-drift.test', notes: 'Seen\u0002.' });
+  assert.deepEqual(finding.issues, ['control_characters']);
 });
 
 test('any change to the record changes the import key', () => {

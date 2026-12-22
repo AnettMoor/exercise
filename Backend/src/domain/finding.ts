@@ -7,6 +7,7 @@ export type Language = 'et' | 'en' | 'unknown';
 
 // A record cleaned for storage. The *Raw fields keep the value exactly as it came in.
 export interface CleanFinding {
+  id: string; // stable: derived from importKey
   sourceId: string;
   importKey: string;
   exactKey: string;
