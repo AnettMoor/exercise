@@ -67,7 +67,7 @@ function Detail({ data }: { data: FindingDetailResponse }) {
         <dd>{{ et: 'Estonian', en: 'English', unknown: 'unknown' }[finding.lang]}</dd>
         <dt>Source id</dt>
         <dd>{finding.sourceId || '(none)'}</dd>
-        <dt>Finding id</dt>
+        <dt>Record id</dt>
         <dd>
           <code>{finding.id}</code>
         </dd>
