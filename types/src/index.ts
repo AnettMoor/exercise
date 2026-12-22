@@ -1,4 +1,87 @@
+// The REST API's response shapes. Times are UTC in ISO 8601 with Z (`2026-09-10T11:11:30Z`).
+// Source URLs are always defanged (`hxxps[://]chat[.]example/1`).
+
 export interface HealthResponse {
   status: 'ok' | 'error';
   db: 'ok' | 'error';
+}
+
+export type FindingType = 'domain' | 'ip' | 'email' | 'username' | 'pseudonym' | 'wallet' | 'unknown';
+export type Language = 'et' | 'en' | 'unknown';
+export type MatchKind = 'exact_entity' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
+
+// [start, end) offsets in UTF-16 code units, as used by String.prototype.slice.
+export type Range = [number, number];
+
+export interface FindingDto {
+  id: string;
+  sourceId: string; // the id in the source file, not unique
+  type: FindingType;
+  typeRaw: string; // the type as written in the source (`handle`, `alias`, ...)
+  entity: string;
+  caseIds: string[];
+  sourceLabel: string | null; // host of the source URL
+  sourceUrl: string | null; // defanged
+  sourceRaw: string | null; // defanged
+  observedAt: string | null;
+  observedRaw: string | null; // the timestamp as written in the source
+  notes: string | null; // untrusted text, never render as HTML
+  lang: Language;
+  issues: string[];
+  duplicateOf: string | null; // id of the original when this record is a copy
+  ingestedAt: string;
+}
+
+export interface SearchHitDto {
+  finding: FindingDto;
+  score: number;
+  matchedBy: MatchKind[];
+  highlights: { entity: Range[]; notes: Range[] };
+  groupSize: number;
+}
+
+export interface SearchResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  items: SearchHitDto[];
+  facets: { types: Partial<Record<FindingType, number>> }; // for the query, ignoring the type filter
+}
+
+export interface CopyDto {
+  finding: FindingDto;
+  exact: boolean;
+  differences: string[];
+}
+
+export interface FindingDetailResponse {
+  finding: FindingDto;
+  raw: unknown; // the source record, with its sourceUrl defanged
+  copies: CopyDto[];
+  related: FindingDto[];
+}
+
+export interface CaseDto {
+  id: string;
+  findings: number;
+  types: Partial<Record<FindingType, number>>;
+  firstSeen: string | null;
+  lastSeen: string | null;
+}
+
+export interface CasesResponse {
+  cases: CaseDto[];
+  withoutCase: number;
+}
+
+export interface TypesResponse {
+  types: { type: FindingType; count: number }[];
+}
+
+export interface ErrorResponse {
+  error: {
+    code: 'bad_request' | 'not_found' | 'internal';
+    message: string;
+    details?: { path: string; message: string }[];
+  };
 }

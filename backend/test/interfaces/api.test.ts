@@ -1,0 +1,169 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pino } from 'pino';
+import request from 'supertest';
+import { createApp } from '../../src/interfaces/http/app.js';
+import { FakeRepository, sampleFinding } from './fake-repository.js';
+
+const logger = pino({ level: 'silent' });
+
+function setup() {
+  const repository = new FakeRepository();
+  const app = createApp({ logger, checkDatabase: async () => true, repository });
+  return { repository, app };
+}
+
+test('search parameters reach the use case', async () => {
+  const { repository, app } = setup();
+  const res = await request(app).get(
+    '/api/findings?q=phishing%20kit&type=ip,email&type=domain&case=C-101&source=chat.example&from=2026-09-01&to=2026-09-30&hasIssues=false&issue=missing_notes&view=unique&sort=oldest&limit=50&offset=100',
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(repository.criteria?.query, { text: 'phishing kit', words: ['phishing', 'kit'], phrases: [] });
+  assert.deepEqual(repository.criteria?.filters, {
+    types: ['ip', 'email', 'domain'],
+    caseId: 'C-101',
+    source: 'chat.example',
+    sourceId: undefined,
+    from: new Date('2026-09-01T00:00:00Z'),
+    to: new Date('2026-10-01T00:00:00Z'), // a date as `to` includes that day
+    hasIssues: false,
+    issue: 'missing_notes',
+  });
+  assert.equal(repository.criteria?.view, 'unique');
+  assert.equal(repository.criteria?.sort, 'oldest');
+  assert.deepEqual([res.body.limit, res.body.offset], [50, 100]);
+});
+
+test('case=none asks for findings without a case; times with an offset are accepted', async () => {
+  const { repository, app } = setup();
+  await request(app).get('/api/findings?case=none&from=2026-09-01T12:00:00%2B03:00').expect(200);
+  assert.equal(repository.criteria?.filters.caseId, null);
+  assert.deepEqual(repository.criteria?.filters.from, new Date('2026-09-01T09:00:00Z'));
+});
+
+test('lookup by source id goes through the same search', async () => {
+  const { repository, app } = setup();
+  await request(app).get('/api/findings?sourceId=%20F-10578%20').expect(200);
+  assert.equal(repository.criteria?.filters.sourceId, 'F-10578');
+});
+
+test('invalid parameters give 400 with details, and the repository is not called', async () => {
+  const bad = [
+    'type=alias', // the API uses task terms: pseudonym
+    'types=ip', // unknown parameter
+    'case=101',
+    'from=2026-09-01T10:00:00', // a local time is ambiguous
+    'from=yesterday',
+    'from=2026-09-02&to=2026-09-01',
+    'limit=1000',
+    'limit=0',
+    'limit=-1',
+    'limit=1e3',
+    'offset=20000',
+    'hasIssues=yes',
+    'issue=everything',
+    'view=distinct',
+    'sort=score',
+    'q=a&q=b',
+    `q=${'x'.repeat(1001)}`,
+  ];
+  for (const query of bad) {
+    const { repository, app } = setup();
+    const res = await request(app).get(`/api/findings?${query}`);
+    assert.equal(res.status, 400, query);
+    assert.equal(res.body.error.code, 'bad_request', query);
+    assert.ok(res.body.error.details.length > 0, query);
+    assert.equal(repository.criteria, undefined, query);
+  }
+});
+
+test('results: source URLs defanged, times in Zulu, issues included', async () => {
+  const { repository, app } = setup();
+  repository.page = {
+    total: 1,
+    items: [
+      {
+        finding: sampleFinding({ issues: ['suspicious_instructions'] }),
+        score: 120,
+        matchedBy: ['exact_entity'],
+        highlights: { entity: [[0, 15]], notes: [] },
+        groupSize: 2,
+      },
+    ],
+    typeCounts: { domain: 1 },
+  };
+  const res = await request(app).get('/api/findings?q=onyx-quill.test');
+  const [hit] = res.body.items;
+  assert.equal(hit.finding.sourceUrl, 'hxxps[://]chat[.]example/65984');
+  assert.equal(hit.finding.sourceRaw, ' hxxps[://]chat[.]example/65984?utm_source=x');
+  assert.equal(hit.finding.observedAt, '2026-09-10T11:11:30Z');
+  assert.equal(hit.finding.observedRaw, '2026-09-10T14:11:30+03:00');
+  assert.equal(hit.finding.ingestedAt, '2026-12-22T08:00:00.123Z');
+  assert.deepEqual(hit.finding.issues, ['suspicious_instructions']);
+  assert.deepEqual(res.body.facets, { types: { domain: 1 } });
+  assert.doesNotMatch(res.text, /https?:\/\//);
+});
+
+test('finding detail: 400 for a malformed id, 404 for an unknown one', async () => {
+  const { app } = setup();
+  let res = await request(app).get('/api/findings/F-10028');
+  assert.equal(res.status, 400);
+  res = await request(app).get('/api/findings/0190a3b4-0000-8000-8000-0000000000ff');
+  assert.equal(res.status, 404);
+  assert.deepEqual(res.body, { error: { code: 'not_found', message: 'finding not found' } });
+});
+
+test('finding detail: the raw record keeps everything but its sourceUrl is defanged', async () => {
+  const { repository, app } = setup();
+  const finding = sampleFinding();
+  const raw = { id: 'F-10028', sourceUrl: 'data:text/html,<h1>hi</h1>', notes: '<a href="javascript:alert(1)">x</a>' };
+  repository.stored = { finding, raw, exactKey: 'e', dedupKey: 'd' };
+  const res = await request(app).get(`/api/findings/${finding.id}`);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.raw, { ...raw, sourceUrl: 'data[:]text/html,<h1>hi</h1>' });
+  assert.equal(res.body.finding.sourceUrl, 'hxxps[://]chat[.]example/65984');
+  assert.deepEqual(res.body.copies, []);
+});
+
+test('cases and types', async () => {
+  const { repository, app } = setup();
+  repository.page = { total: 0, items: [], typeCounts: { domain: 3, ip: 1 } };
+  const cases = await request(app).get('/api/cases').expect(200);
+  assert.deepEqual(cases.body, {
+    cases: [{ id: 'C-101', findings: 2, types: { domain: 2 }, firstSeen: '2026-09-01T10:00:00Z', lastSeen: null }],
+    withoutCase: 1,
+  });
+  const types = await request(app).get('/api/types').expect(200);
+  assert.equal(types.body.types.length, 7);
+  assert.deepEqual(types.body.types.slice(0, 2), [
+    { type: 'domain', count: 3 },
+    { type: 'ip', count: 1 },
+  ]);
+  assert.deepEqual(types.body.types.at(-1), { type: 'unknown', count: 0 });
+});
+
+test('API responses are not cached', async () => {
+  const { app } = setup();
+  const res = await request(app).get('/api/cases');
+  assert.equal(res.headers['cache-control'], 'no-store');
+});
+
+test('unknown endpoints and bad encodings give JSON errors', async () => {
+  const { app } = setup();
+  let res = await request(app).get('/api/nothing');
+  assert.equal(res.status, 404);
+  assert.equal(res.body.error.code, 'not_found');
+  res = await request(app).get('/api/findings/%E0%A4%A');
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.code, 'bad_request');
+});
+
+test('an internal error gives a generic 500 without details', async () => {
+  const { repository, app } = setup();
+  repository.failWith = new Error('connection to 127.0.0.1:5432 refused, password=secret');
+  const res = await request(app).get('/api/findings');
+  assert.equal(res.status, 500);
+  assert.deepEqual(res.body, { error: { code: 'internal', message: 'internal error' } });
+  assert.doesNotMatch(res.text, /5432|secret/);
+});

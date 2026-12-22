@@ -32,6 +32,7 @@ export interface SearchFilters {
   types?: FindingType[];
   caseId?: string | null; // null: findings without a case
   source?: string; // source label (URL host)
+  sourceId?: string; // the id in the source file, exact
   from?: Date; // observed at or after
   to?: Date; // observed before
   hasIssues?: boolean;

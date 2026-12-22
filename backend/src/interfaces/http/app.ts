@@ -2,14 +2,18 @@ import express from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
-import type { HealthResponse } from '@findings/types';
+import { z } from 'zod';
+import type { ErrorResponse, HealthResponse } from '@findings/types';
+import type { FindingRepository } from '../../application/ports.js';
+import { apiRouter } from './api.js';
 
 export interface AppDeps {
   logger: Logger;
   checkDatabase: () => Promise<boolean>;
+  repository: FindingRepository;
 }
 
-export function createApp({ logger, checkDatabase }: AppDeps): express.Express {
+export function createApp({ logger, checkDatabase, repository }: AppDeps): express.Express {
   const app = express();
 
   app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
@@ -19,6 +23,41 @@ export function createApp({ logger, checkDatabase }: AppDeps): express.Express {
     const dbOk = await checkDatabase();
     const body: HealthResponse = { status: dbOk ? 'ok' : 'error', db: dbOk ? 'ok' : 'error' };
     res.status(dbOk ? 200 : 503).json(body);
+  });
+
+  app.use('/api', apiRouter(repository));
+
+  app.use((_req, res) => {
+    const body: ErrorResponse = { error: { code: 'not_found', message: 'no such endpoint' } };
+    res.status(404).json(body);
+  });
+
+  // Express 5 passes rejected promises from handlers here. It recognizes an error handler
+  // by its four parameters, so `_next` has to stay.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    let body: ErrorResponse;
+    if (error instanceof z.ZodError) {
+      body = {
+        error: {
+          code: 'bad_request',
+          message: 'invalid request',
+          details: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+        },
+      };
+      res.status(400).json(body);
+      return;
+    }
+    // Errors Express raises itself for bad input, e.g. a malformed percent-encoding.
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      body = { error: { code: 'bad_request', message: 'invalid request' } };
+      res.status(400).json(body);
+      return;
+    }
+    res.log.error({ err: error }, 'request failed');
+    body = { error: { code: 'internal', message: 'internal error' } };
+    res.status(500).json(body);
   });
 
   return app;

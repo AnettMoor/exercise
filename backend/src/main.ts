@@ -1,6 +1,7 @@
 // Composition root: builds the adapters and hands them to the entry points.
 import { pino } from 'pino';
 import { loadConfig } from './infrastructure/config.js';
+import { PostgresFindingRepository } from './infrastructure/postgres/finding-repository.js';
 import { createPool, pingDatabase } from './infrastructure/postgres/pool.js';
 import { createApp } from './interfaces/http/app.js';
 
@@ -8,7 +9,8 @@ const config = loadConfig();
 const logger = pino({ level: config.logLevel });
 const pool = createPool(config.databaseUrl, (error) => logger.error(error, 'idle database client failed'));
 
-const app = createApp({ logger, checkDatabase: () => pingDatabase(pool) });
+const repository = new PostgresFindingRepository(pool);
+const app = createApp({ logger, checkDatabase: () => pingDatabase(pool), repository });
 
 const server = app.listen(config.port, config.host, (error) => {
   if (error) {

@@ -1,0 +1,70 @@
+import type {
+  CaseSummary,
+  FindingRepository,
+  SaveResult,
+  SearchCriteria,
+  SearchPage,
+  StoredFinding,
+} from '../../src/application/ports.js';
+import type { Finding } from '../../src/domain/finding.js';
+
+export const sampleFinding = (extra: Partial<Finding> = {}): Finding => ({
+  id: '0190a3b4-0000-8000-8000-000000000001',
+  sourceId: 'F-10028',
+  type: 'domain',
+  typeRaw: 'domain',
+  entity: 'onyx-quill.test',
+  caseIds: ['C-101'],
+  sourceLabel: 'chat.example',
+  sourceUrl: 'https://chat.example/65984',
+  sourceRaw: ' https://chat.example/65984?utm_source=x',
+  observedAt: new Date('2026-09-10T11:11:30Z'),
+  observedRaw: '2026-09-10T14:11:30+03:00',
+  notes: 'Seen in phishing kit config.',
+  lang: 'en',
+  issues: [],
+  duplicateOf: null,
+  ingestedAt: new Date('2026-12-22T08:00:00.123Z'),
+  ...extra,
+});
+
+// Records what the routes ask for and answers with canned data.
+export class FakeRepository implements FindingRepository {
+  criteria: SearchCriteria | undefined;
+  page: SearchPage = { total: 0, items: [], typeCounts: {} };
+  stored: StoredFinding | null = null;
+  failWith: Error | undefined;
+
+  async saveImport(): Promise<SaveResult> {
+    throw new Error('not used');
+  }
+
+  async search(criteria: SearchCriteria): Promise<SearchPage> {
+    if (this.failWith) throw this.failWith;
+    this.criteria = criteria;
+    return this.page;
+  }
+
+  async getById(id: string): Promise<StoredFinding | null> {
+    return this.stored?.finding.id === id ? this.stored : null;
+  }
+
+  async getCopyGroup(): Promise<StoredFinding[]> {
+    return this.stored ? [this.stored] : [];
+  }
+
+  async getRelated(): Promise<Finding[]> {
+    return [];
+  }
+
+  async findBySourceId(): Promise<Finding[]> {
+    return [];
+  }
+
+  async listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
+    return {
+      cases: [{ id: 'C-101', findings: 2, types: { domain: 2 }, firstSeen: new Date('2026-09-01T10:00:00Z'), lastSeen: null }],
+      withoutCase: 1,
+    };
+  }
+}

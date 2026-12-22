@@ -1,0 +1,62 @@
+// REST routes. They only validate input, call a use case and map the result.
+import express from 'express';
+import type { CasesResponse, ErrorResponse, FindingDetailResponse, SearchResponse, TypesResponse } from '@findings/types';
+import { getFinding } from '../../application/get-finding.js';
+import { listCases } from '../../application/list-cases.js';
+import { listTypes } from '../../application/list-types.js';
+import type { FindingRepository } from '../../application/ports.js';
+import { searchFindings } from '../../application/search-findings.js';
+import { defangRaw, toCaseDto, toFindingDto, toHitDto } from './dto.js';
+import { findingIdParams, searchParams, toSearchRequest } from './params.js';
+
+export function apiRouter(repository: FindingRepository): express.Router {
+  const router = express.Router();
+
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  router.get('/findings', async (req, res) => {
+    const request = toSearchRequest(searchParams.parse(req.query));
+    const page = await searchFindings(repository, request);
+    const body: SearchResponse = {
+      total: page.total,
+      limit: request.limit,
+      offset: request.offset,
+      items: page.items.map(toHitDto),
+      facets: { types: page.typeCounts },
+    };
+    res.json(body);
+  });
+
+  router.get('/findings/:id', async (req, res) => {
+    const { id } = findingIdParams.parse(req.params);
+    const detail = await getFinding(repository, id);
+    if (!detail) {
+      const body: ErrorResponse = { error: { code: 'not_found', message: 'finding not found' } };
+      res.status(404).json(body);
+      return;
+    }
+    const body: FindingDetailResponse = {
+      finding: toFindingDto(detail.finding),
+      raw: defangRaw(detail.raw),
+      copies: detail.copies.map((copy) => ({ ...copy, finding: toFindingDto(copy.finding) })),
+      related: detail.related.map(toFindingDto),
+    };
+    res.json(body);
+  });
+
+  router.get('/cases', async (_req, res) => {
+    const { cases, withoutCase } = await listCases(repository);
+    const body: CasesResponse = { cases: cases.map(toCaseDto), withoutCase };
+    res.json(body);
+  });
+
+  router.get('/types', async (_req, res) => {
+    const body: TypesResponse = { types: await listTypes(repository) };
+    res.json(body);
+  });
+
+  return router;
+}

@@ -99,6 +99,7 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
     where.push(`EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${params.add(filters.caseId)})`);
   }
   if (filters.source !== undefined) where.push(`f.source_label = ${params.add(filters.source)}`);
+  if (filters.sourceId !== undefined) where.push(`f.source_id = ${params.add(filters.sourceId)}`);
   if (filters.from) where.push(`f.observed_at >= ${params.add(filters.from)}`);
   if (filters.to) where.push(`f.observed_at < ${params.add(filters.to)}`);
   if (filters.hasIssues !== undefined) where.push(filters.hasIssues ? 'cardinality(f.issues) > 0' : 'cardinality(f.issues) = 0');
