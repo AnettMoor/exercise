@@ -1,6 +1,8 @@
 // Creates a throwaway database on the dev Postgres for one test file, and drops it afterwards.
 // Requires `podman compose up db` and DATABASE_URL (read from ../.env by the test script).
 import pg from 'pg';
+import { loadConfig } from '../../src/infrastructure/config.js';
+import { migrate, readMigrations } from '../../src/infrastructure/postgres/migrate.js';
 import { createPool } from '../../src/infrastructure/postgres/pool.js';
 
 export interface TestDatabase {
@@ -32,4 +34,10 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       await cleanup.end();
     },
   };
+}
+
+export async function createMigratedDatabase(): Promise<TestDatabase> {
+  const db = await createTestDatabase();
+  await migrate(db.pool, await readMigrations(loadConfig().migrationsDir));
+  return db;
 }

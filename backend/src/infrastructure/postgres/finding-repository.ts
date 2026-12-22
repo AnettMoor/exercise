@@ -1,6 +1,15 @@
 import type pg from 'pg';
-import type { FindingRepository, ImportRun, SaveResult } from '../../application/ports.js';
-import type { CleanFinding } from '../../domain/finding.js';
+import type {
+  CaseSummary,
+  FindingRepository,
+  ImportRun,
+  SaveResult,
+  SearchCriteria,
+  SearchPage,
+  StoredFinding,
+} from '../../application/ports.js';
+import type { CleanFinding, Finding } from '../../domain/finding.js';
+import * as queries from './finding-queries.js';
 
 const BATCH_SIZE = 500;
 // Keeps two imports from interleaving.
@@ -118,6 +127,30 @@ export class PostgresFindingRepository implements FindingRepository {
     } finally {
       client.release();
     }
+  }
+
+  search(criteria: SearchCriteria): Promise<SearchPage> {
+    return queries.search(this.#pool, criteria);
+  }
+
+  getById(id: string): Promise<StoredFinding | null> {
+    return queries.getById(this.#pool, id);
+  }
+
+  getCopyGroup(dedupKey: string): Promise<StoredFinding[]> {
+    return queries.getCopyGroup(this.#pool, dedupKey);
+  }
+
+  getRelated(finding: StoredFinding, limit: number): Promise<Finding[]> {
+    return queries.getRelated(this.#pool, finding, limit);
+  }
+
+  findBySourceId(sourceId: string): Promise<Finding[]> {
+    return queries.findBySourceId(this.#pool, sourceId);
+  }
+
+  listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
+    return queries.listCases(this.#pool);
   }
 
   async #replaceCaseLinks(client: pg.PoolClient, batch: CleanFinding[]): Promise<void> {

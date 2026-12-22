@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { rawDifferences } from '../../src/domain/search/differences.js';
+import { mergeRanges, rangesFromMarkers, substringRanges } from '../../src/domain/search/highlight.js';
+import { MAX_QUERY_LENGTH, parseQuery } from '../../src/domain/search/query.js';
+
+test('a query is split into safe words, the whole text is kept for substring matching', () => {
+  assert.deepEqual(parseQuery('  phishing   kit '), { text: 'phishing kit', words: ['phishing', 'kit'], phrases: [] });
+  assert.deepEqual(parseQuery('198.51.100.'), { text: '198.51.100.', words: ['198', '51', '100'], phrases: [] });
+  assert.deepEqual(parseQuery('IP-aadressilt'), { text: 'IP-aadressilt', words: ['IP', 'aadressilt'], phrases: [] });
+});
+
+test('quoted parts become phrases', () => {
+  assert.deepEqual(parseQuery('"leaked chat" export'), { text: 'leaked chat export', words: ['export'], phrases: ['leaked chat'] });
+  assert.deepEqual(parseQuery('""'), { text: '', words: [], phrases: [] });
+});
+
+test('operators and quotes never reach the query builder as words', () => {
+  const parsed = parseQuery("x' OR 1=1 -- &|!:*() \\");
+  assert.deepEqual(parsed.words, ['x', 'OR', '1']);
+  for (const word of parsed.words) assert.match(word, /^[\p{L}\p{N}]+$/u);
+});
+
+test('repeated words are dropped, case-insensitively', () => {
+  assert.deepEqual(parseQuery('Server server SERVER').words, ['Server']);
+});
+
+test('hidden characters are removed and the length is capped', () => {
+  assert.equal(parseQuery('ser​ver\u0002').text, 'server');
+  assert.equal(parseQuery('a'.repeat(1000)).text.length, MAX_QUERY_LENGTH);
+});
+
+test('an empty or missing query is empty', () => {
+  assert.deepEqual(parseQuery(undefined), { text: '', words: [], phrases: [] });
+  assert.deepEqual(parseQuery('   '), { text: '', words: [], phrases: [] });
+});
+
+test('marker ranges point into the original text', () => {
+  assert.deepEqual(rangesFromMarkers('\u0002Šifreeritud\u0003 fail leiti \u0002serverist\u0003.', 'Šifreeritud fail leiti serverist.'), [
+    [0, 11],
+    [23, 32],
+  ]);
+});
+
+test('marked text that does not reduce to the original gives no ranges', () => {
+  assert.deepEqual(rangesFromMarkers('\u0002a\u0003 b', 'a  b'), []);
+});
+
+test('substring ranges ignore case and accents', () => {
+  assert.deepEqual(substringRanges('Öökull', 'ookull'), [[0, 6]]);
+  assert.deepEqual(substringRanges('Kasutaja märgiti õngitsuskampaanias.', 'KAMPAANIA'), [[25, 34]]);
+  assert.deepEqual(substringRanges('a.b a.b', 'a.b'), [[0, 3], [4, 7]]);
+  assert.deepEqual(substringRanges('abc', 'x'), []);
+});
+
+test('overlapping and touching ranges are merged', () => {
+  assert.deepEqual(mergeRanges([[5, 8]], [[0, 3], [2, 4]], [[8, 9]]), [[0, 4], [5, 9]]);
+  assert.deepEqual(mergeRanges(), []);
+});
+
+test('raw differences show which fields a copy changed, ignoring the id', () => {
+  const original = { id: 'F-10028', entity: 'a@b.test', observedAt: '2026-10-31T06:35:39Z', notes: 'x' };
+  assert.deepEqual(rawDifferences(original, { ...original, id: 'F-20016', observedAt: 1793428539000 }), ['observedAt']);
+  assert.deepEqual(rawDifferences(original, { ...original, id: 'F-20099' }), []);
+  assert.deepEqual(rawDifferences(original, { id: 'F-1', entity: 'a@b.test', observedAt: '2026-10-31T06:35:39Z' }), ['notes']);
+});

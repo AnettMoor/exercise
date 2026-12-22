@@ -19,7 +19,7 @@ function source(records: unknown[], declaredCount: number | null = records.lengt
   return { read: async () => ({ location: 'test.json', declaredCount, records }) };
 }
 
-class FakeRepository implements FindingRepository {
+class FakeRepository implements Pick<FindingRepository, 'saveImport'> {
   saved: CleanFinding[] = [];
   run: ImportRun | undefined;
   result: Partial<SaveResult> = {};

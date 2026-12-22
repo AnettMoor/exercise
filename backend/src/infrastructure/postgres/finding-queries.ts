@@ -1,0 +1,326 @@
+import type pg from 'pg';
+import type {
+  CaseSummary,
+  MatchKind,
+  SearchCriteria,
+  SearchHit,
+  SearchPage,
+  StoredFinding,
+} from '../../application/ports.js';
+import type { Finding, FindingType, Language, Range } from '../../domain/finding.js';
+import type { IssueFlag } from '../../domain/issues.js';
+import { mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
+
+// Thresholds chosen on the dataset: real misspellings score 0.53-0.82 against entities and
+// 0.60-0.77 against note words; unrelated words stay at or below 0.5 and 0.45.
+const ENTITY_SIMILARITY = 0.5;
+const NOTES_WORD_SIMILARITY = 0.6;
+
+const findingColumns = (t: string) => `
+  ${t}.id, ${t}.source_id, ${t}.type, ${t}.type_raw, ${t}.entity, ${t}.source_label, ${t}.source_url,
+  ${t}.source_raw, ${t}.observed_at, ${t}.observed_raw, ${t}.notes, ${t}.lang, ${t}.issues,
+  ${t}.duplicate_of, ${t}.ingested_at,
+  ARRAY(SELECT fc.case_id FROM finding_cases fc WHERE fc.finding_id = ${t}.id ORDER BY fc.case_id) AS case_ids`;
+const FINDING_COLUMNS = findingColumns('f');
+
+interface FindingRow {
+  id: string;
+  source_id: string;
+  type: FindingType;
+  type_raw: string;
+  entity: string;
+  source_label: string | null;
+  source_url: string | null;
+  source_raw: string | null;
+  observed_at: Date | null;
+  observed_raw: string | null;
+  notes: string | null;
+  lang: Language;
+  issues: IssueFlag[];
+  duplicate_of: string | null;
+  ingested_at: Date;
+  case_ids: string[];
+}
+
+function toFinding(row: FindingRow): Finding {
+  return {
+    id: row.id,
+    sourceId: row.source_id,
+    type: row.type,
+    typeRaw: row.type_raw,
+    entity: row.entity,
+    caseIds: row.case_ids,
+    sourceLabel: row.source_label,
+    sourceUrl: row.source_url,
+    sourceRaw: row.source_raw,
+    observedAt: row.observed_at,
+    observedRaw: row.observed_raw,
+    notes: row.notes,
+    lang: row.lang,
+    issues: row.issues,
+    duplicateOf: row.duplicate_of,
+    ingestedAt: row.ingested_at,
+  };
+}
+
+// Collects positional parameters while a statement is built.
+class Params {
+  readonly values: unknown[] = [];
+  add(value: unknown): string {
+    this.values.push(value);
+    return `$${this.values.length}`;
+  }
+}
+
+// Every way a row can match. Each condition is answerable from an index:
+// GIN on tsv for text, GIN trigram on entity_norm / notes_norm for substring and fuzzy.
+// The query text is normalized with the same f_unaccent as the stored columns (issue 63).
+// Fuzzy matching is a fallback ("did you mean"): it only applies when nothing matched
+// exactly, by text or as a substring. The vocabulary is small, so as an extra it would
+// add many unrelated near-misses (harbor.sable@... finding every other harbor/sable email).
+// A quoted phrase asks for those exact words in that order, so it turns fuzzy matching off.
+function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: boolean): string {
+  const { query, filters, view } = criteria;
+  const q = params.add(query.text);
+  const words = params.add(query.words);
+  const phrases = params.add(query.phrases);
+  const fuzzy = params.add(query.phrases.length === 0);
+
+  const where: string[] = [];
+  if (withTypeFilter && filters.types?.length) where.push(`f.type = ANY (${params.add(filters.types)}::finding_type[])`);
+  if (filters.caseId === null) {
+    where.push('NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)');
+  } else if (filters.caseId !== undefined) {
+    where.push(`EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${params.add(filters.caseId)})`);
+  }
+  if (filters.source !== undefined) where.push(`f.source_label = ${params.add(filters.source)}`);
+  if (filters.from) where.push(`f.observed_at >= ${params.add(filters.from)}`);
+  if (filters.to) where.push(`f.observed_at < ${params.add(filters.to)}`);
+  if (filters.hasIssues !== undefined) where.push(filters.hasIssues ? 'cardinality(f.issues) > 0' : 'cardinality(f.issues) = 0');
+  if (filters.issue) where.push(`${params.add(filters.issue)} = ANY (f.issues)`);
+  if (view === 'unique') where.push('f.duplicate_of IS NULL');
+
+  return `
+    p AS (
+      SELECT ${q}::text AS q,
+             lower(f_unaccent(${q}::text)) AS qn,
+             '%' || like_escape(lower(f_unaccent(${q}::text))) || '%' AS pattern,
+             search_tsquery(${words}::text[], ${phrases}::text[]) AS tsq
+    ),
+    scored AS (
+      SELECT f.*,
+        p.q <> '' AND f.entity_norm = p.qn AS m_exact,
+        coalesce(f.tsv @@ p.tsq, false) AS m_text,
+        length(p.qn) >= 2 AND f.entity_norm LIKE p.pattern AS m_entity_sub,
+        length(p.qn) >= 3 AND coalesce(f.notes_norm LIKE p.pattern, false) AS m_notes_sub,
+        ${fuzzy}::boolean AND length(p.qn) >= 4 AND similarity(f.entity_norm, p.qn) >= ${ENTITY_SIMILARITY} AS m_fuzzy_entity,
+        ${fuzzy}::boolean AND length(p.qn) >= 5 AND coalesce(word_similarity(p.qn, f.notes_norm) >= ${NOTES_WORD_SIMILARITY}, false) AS m_fuzzy_notes
+      FROM findings f, p
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+    ),
+    strict AS (
+      SELECT scored.*, (m_exact OR m_text OR m_entity_sub OR m_notes_sub) AS m_strict FROM scored
+    ),
+    matched AS (
+      SELECT strict.*, p.*,
+        NOT m_strict AND (m_fuzzy_entity OR m_fuzzy_notes) AS m_fuzzy
+      FROM strict, p
+      WHERE p.q = ''
+         OR m_strict
+         OR ((m_fuzzy_entity OR m_fuzzy_notes) AND NOT EXISTS (SELECT 1 FROM strict s WHERE s.m_strict))
+    )`;
+}
+
+// Exact entity first, then a literal piece of the entity (a pasted IP or domain fragment),
+// then full-text rank (entity A, notes B, source C), then substring in notes.
+// Fuzzy matches only appear on their own, ranked by similarity. Newest first breaks ties.
+const SCORE = `(
+  m_exact::int * 100
+  + m_entity_sub::int * 20
+  + CASE WHEN m_text THEN ts_rank_cd(tsv, tsq) * 10 ELSE 0 END
+  + m_notes_sub::int
+  + CASE WHEN m_fuzzy THEN greatest(similarity(entity_norm, qn), coalesce(word_similarity(qn, notes_norm), 0)) ELSE 0 END
+)`;
+
+const ORDER: Record<SearchCriteria['sort'], string> = {
+  relevance: 'score DESC, observed_at DESC NULLS LAST, id',
+  newest: 'observed_at DESC NULLS LAST, id',
+  oldest: 'observed_at ASC NULLS LAST, id',
+};
+
+const HEADLINE_OPTIONS = `'HighlightAll=true, StartSel=' || chr(2) || ', StopSel=' || chr(3)`;
+
+interface SearchRow extends FindingRow {
+  score: number;
+  m_exact: boolean;
+  m_text: boolean;
+  m_entity_sub: boolean;
+  m_notes_sub: boolean;
+  m_fuzzy: boolean;
+  m_fuzzy_entity: boolean;
+  entity_et: string | null;
+  entity_en: string | null;
+  notes_et: string | null;
+  notes_en: string | null;
+  group_size: number;
+}
+
+export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<SearchPage> {
+  const params = new Params();
+  const cte = matchCte(criteria, params, true);
+  const limit = params.add(criteria.limit);
+  const offset = params.add(criteria.offset);
+  const order = ORDER[criteria.sort];
+
+  const pageSql = `
+    WITH ${cte},
+    page AS (
+      SELECT matched.*, ${SCORE}::float8 AS score FROM matched
+      ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
+    )
+    SELECT ${findingColumns('page')},
+      page.score, page.m_exact, page.m_text, page.m_entity_sub, page.m_notes_sub, page.m_fuzzy, page.m_fuzzy_entity,
+      CASE WHEN page.m_text THEN ts_headline('fs_et', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_et,
+      CASE WHEN page.m_text THEN ts_headline('fs_en', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_en,
+      CASE WHEN page.m_text AND page.notes IS NOT NULL THEN ts_headline('fs_et', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_et,
+      CASE WHEN page.m_text AND page.notes IS NOT NULL THEN ts_headline('fs_en', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_en,
+      (SELECT count(*) FROM findings g WHERE g.dedup_key = page.dedup_key)::int AS group_size
+    FROM page
+    ORDER BY ${order}`;
+
+  const facetParams = new Params();
+  const facetSql = `
+    WITH ${matchCte(criteria, facetParams, false)}
+    SELECT type, count(*)::int AS count FROM matched GROUP BY type`;
+
+  const [page, facets] = await Promise.all([
+    pool.query<SearchRow>(pageSql, params.values),
+    pool.query<{ type: FindingType; count: number }>(facetSql, facetParams.values),
+  ]);
+
+  const typeCounts: Partial<Record<FindingType, number>> = {};
+  for (const row of facets.rows) typeCounts[row.type] = row.count;
+  const selected = criteria.filters.types?.length ? criteria.filters.types : (Object.keys(typeCounts) as FindingType[]);
+  const total = selected.reduce((sum, type) => sum + (typeCounts[type] ?? 0), 0);
+
+  return { total, items: page.rows.map((row) => toHit(row, criteria.query.text)), typeCounts };
+}
+
+function toHit(row: SearchRow, queryText: string): SearchHit {
+  const matchedBy: MatchKind[] = [];
+  if (row.m_exact) matchedBy.push('exact_entity');
+  if (row.m_text) matchedBy.push('text');
+  if (row.m_entity_sub) matchedBy.push('entity_substring');
+  if (row.m_notes_sub) matchedBy.push('notes_substring');
+  if (row.m_fuzzy) matchedBy.push('fuzzy');
+
+  // A fuzzy entity match is a near-miss of the whole entity, so the whole entity is marked.
+  const entity: Range[] =
+    row.m_exact || (row.m_fuzzy && row.m_fuzzy_entity)
+      ? [[0, row.entity.length]]
+      : mergeRanges(
+          row.entity_et ? rangesFromMarkers(row.entity_et, row.entity) : [],
+          row.entity_en ? rangesFromMarkers(row.entity_en, row.entity) : [],
+          row.m_entity_sub ? substringRanges(row.entity, queryText) : [],
+        );
+
+  const notes = row.notes ?? '';
+  const notesRanges = mergeRanges(
+    row.notes_et ? rangesFromMarkers(row.notes_et, notes) : [],
+    row.notes_en ? rangesFromMarkers(row.notes_en, notes) : [],
+    row.m_notes_sub ? substringRanges(notes, queryText) : [],
+  );
+
+  return {
+    finding: toFinding(row),
+    score: queryText ? Number(row.score) : 0,
+    matchedBy,
+    highlights: { entity, notes: notesRanges },
+    groupSize: row.group_size,
+  };
+}
+
+interface StoredRow extends FindingRow {
+  raw: unknown;
+  exact_key: string;
+  dedup_key: string;
+}
+
+function toStored(row: StoredRow): StoredFinding {
+  return { finding: toFinding(row), raw: row.raw, exactKey: row.exact_key, dedupKey: row.dedup_key };
+}
+
+export async function getById(pool: pg.Pool, id: string): Promise<StoredFinding | null> {
+  const { rows } = await pool.query<StoredRow>(
+    `SELECT ${FINDING_COLUMNS}, f.raw, f.exact_key, f.dedup_key FROM findings f WHERE f.id = $1`,
+    [id],
+  );
+  return rows[0] ? toStored(rows[0]) : null;
+}
+
+export async function getCopyGroup(pool: pg.Pool, dedupKey: string): Promise<StoredFinding[]> {
+  const { rows } = await pool.query<StoredRow>(
+    `SELECT ${FINDING_COLUMNS}, f.raw, f.exact_key, f.dedup_key FROM findings f
+     WHERE f.dedup_key = $1 ORDER BY f.duplicate_of NULLS FIRST, f.source_id, f.id`,
+    [dedupKey],
+  );
+  return rows.map(toStored);
+}
+
+// Other sightings of the same entity, not counting copies of this record.
+export async function getRelated(pool: pg.Pool, stored: StoredFinding, limit: number): Promise<Finding[]> {
+  const { rows } = await pool.query<FindingRow>(
+    `SELECT ${FINDING_COLUMNS} FROM findings f
+     WHERE f.type = $1 AND f.entity_norm = lower(f_unaccent($2)) AND f.dedup_key <> $3
+     ORDER BY f.observed_at DESC NULLS LAST, f.id LIMIT $4`,
+    [stored.finding.type, stored.finding.entity, stored.dedupKey, limit],
+  );
+  return rows.map(toFinding);
+}
+
+export async function findBySourceId(pool: pg.Pool, sourceId: string): Promise<Finding[]> {
+  const { rows } = await pool.query<FindingRow>(
+    `SELECT ${FINDING_COLUMNS} FROM findings f WHERE f.source_id = $1 ORDER BY f.ingested_at, f.id`,
+    [sourceId],
+  );
+  return rows.map(toFinding);
+}
+
+export async function listCases(pool: pg.Pool): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
+  const [totals, types, without] = await Promise.all([
+    pool.query<{ id: string; findings: number; first_seen: Date | null; last_seen: Date | null }>(
+      `SELECT c.id, count(f.id)::int AS findings, min(f.observed_at) AS first_seen, max(f.observed_at) AS last_seen
+       FROM cases c
+       LEFT JOIN finding_cases fc ON fc.case_id = c.id
+       LEFT JOIN findings f ON f.id = fc.finding_id
+       GROUP BY c.id ORDER BY c.id`,
+    ),
+    pool.query<{ case_id: string; type: FindingType; count: number }>(
+      `SELECT fc.case_id, f.type, count(*)::int AS count
+       FROM finding_cases fc JOIN findings f ON f.id = fc.finding_id
+       GROUP BY fc.case_id, f.type`,
+    ),
+    pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM findings f
+       WHERE NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)`,
+    ),
+  ]);
+
+  const typesByCase = new Map<string, Partial<Record<FindingType, number>>>();
+  for (const row of types.rows) {
+    const counts = typesByCase.get(row.case_id) ?? {};
+    counts[row.type] = row.count;
+    typesByCase.set(row.case_id, counts);
+  }
+
+  return {
+    cases: totals.rows.map((row) => ({
+      id: row.id,
+      findings: row.findings,
+      types: typesByCase.get(row.id) ?? {},
+      firstSeen: row.first_seen,
+      lastSeen: row.last_seen,
+    })),
+    withoutCase: without.rows[0]?.count ?? 0,
+  };
+}

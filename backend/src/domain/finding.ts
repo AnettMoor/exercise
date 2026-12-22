@@ -5,6 +5,29 @@ export type FindingType = (typeof FINDING_TYPES)[number];
 
 export type Language = 'et' | 'en' | 'unknown';
 
+// A stored finding as the app reads it.
+export interface Finding {
+  id: string;
+  sourceId: string;
+  type: FindingType;
+  typeRaw: string;
+  entity: string;
+  caseIds: string[];
+  sourceLabel: string | null;
+  sourceUrl: string | null;
+  sourceRaw: string | null;
+  observedAt: Date | null;
+  observedRaw: string | null;
+  notes: string | null;
+  lang: Language;
+  issues: IssueFlag[];
+  duplicateOf: string | null;
+  ingestedAt: Date;
+}
+
+// Half-open character range [start, end) into a text, for highlighting.
+export type Range = [start: number, end: number];
+
 // A record cleaned for storage. The *Raw fields keep the value exactly as it came in.
 export interface CleanFinding {
   id: string; // stable: derived from importKey

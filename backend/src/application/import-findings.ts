@@ -12,7 +12,7 @@ export interface ImportReport extends SaveResult {
 
 export interface ImportDeps {
   source: FindingSource;
-  repository: FindingRepository;
+  repository: Pick<FindingRepository, 'saveImport'>;
   now?: () => Date;
 }
 
