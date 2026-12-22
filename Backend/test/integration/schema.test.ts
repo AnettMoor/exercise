@@ -116,10 +116,62 @@ describe('schema', () => {
     await assert.rejects(db.pool.query("INSERT INTO cases (id) VALUES (' c-117')"), /cases_id_check/);
   });
 
-  test('translation table is seeded', async () => {
-    const { rows } = await db.pool.query<{ term_en: string }>(
-      "SELECT term_en FROM term_translations WHERE term_et = 'õngitsus'",
-    );
-    assert.deepEqual(rows.map((r) => r.term_en), ['phishing']);
+});
+
+describe('translate_term', () => {
+  async function translate(word: string): Promise<string[]> {
+    const { rows } = await db.pool.query<{ term: string }>('SELECT term FROM translate_term($1) ORDER BY term', [word]);
+    return rows.map((r) => r.term);
+  }
+
+  test('ignores accents and case', async () => {
+    for (const word of ['õngitsus', 'ongitsus', 'ÕNGITSUS']) {
+      assert.deepEqual(await translate(word), ['phishing'], word);
+    }
+  });
+
+  // Every inflected form that appears in the dataset's Estonian notes.
+  const estonianForms: [string, string[]][] = [
+    ['ebakindel', ['uncertain']],
+    ['kontrolli', ['verification']],
+    ['allikas', ['source']],
+    ['domeen', ['domain']],
+    // The query language is unknown, so the word is also stemmed as English and matches
+    // `register`, which leads back to the Estonian base form. Harmless: same meaning.
+    ['registreeriti', ['register', 'registreerima']],
+    ['päeva', ['day']],
+    ['paeva', ['day']],
+    ['rünnakut', ['attack', 'incident']],
+    ['kasutaja', ['user']],
+    ['õngitsuskampaanias', ['phishing']],
+    ['sõnum', ['message']],
+    ['IP-aadressilt', ['address']],
+    ['šifreeritud', ['encrypted']],
+    ['sifreeritud', ['encrypted']],
+    ['fail', ['file']],
+    ['žurnaal', ['log']],
+    ['zurnaal', ['log']],
+    ['korduvaid', ['repeated']],
+    ['sisselogimisi', ['login']],
+    ['öösel', ['night']],
+  ];
+  for (const [word, expected] of estonianForms) {
+    test(`Estonian "${word}"`, async () => {
+      assert.deepEqual(await translate(word), expected);
+    });
+  }
+
+  test('English word forms translate to Estonian', async () => {
+    assert.deepEqual(await translate('phished'), ['õngitsus']);
+    assert.deepEqual(await translate('Incidents'), ['intsident', 'rünnak']);
+    assert.deepEqual(await translate('passwords'), ['parool']);
+  });
+
+  test('short stems need an exact match', async () => {
+    assert.deepEqual(await translate('oot'), []);
+  });
+
+  test('unknown words give no translation', async () => {
+    assert.deepEqual(await translate('beaconing'), []);
   });
 });
