@@ -105,6 +105,17 @@ describe('search on the real dataset', { skip }, () => {
     assert.ok(short.items.every((h) => !h.matchedBy.includes('source_id')));
   });
 
+  test('case id: whole id in any spelling, the same records as the case filter', async () => {
+    const filtered = await search('', { filters: { caseId: 'C-104' } });
+    assert.equal(filtered.total, 28);
+    for (const query of ['C-104', 'c-104', 'c104', ' C104 ']) {
+      const page = await search(query);
+      assert.equal(page.total, 28, query);
+      assert.ok(page.items.every((h) => h.finding.caseIds.includes('C-104') && h.matchedBy.includes('case')));
+    }
+    assert.ok((await search('C-10')).items.every((h) => !h.matchedBy.includes('case')));
+  });
+
   test('typos: beaconnig and shokolaadimees', async () => {
     const beacon = await search('beaconnig');
     assert.equal(beacon.total, 93);

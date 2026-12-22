@@ -77,6 +77,7 @@ class Params {
 // size this would need one indexed query per match kind (tsv GIN, trigram GIN) and a union.
 // The query text is normalized with the same f_unaccent as the stored columns (issue 63).
 // The source id is matched by its start, so `F-1040` lists F-10400 to F-10409 while typing.
+// A case id only matches whole, written as C-104, c-104 or c104; the case filter is for browsing.
 // Fuzzy matching is a fallback ("did you mean"): it only applies when nothing matched
 // exactly, by text or as a substring. The vocabulary is small, so as an extra it would
 // add many unrelated near-misses (harbor.sable@... finding every other harbor/sable email).
@@ -112,12 +113,16 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
       SELECT ${q}::text AS q,
              lower(f_unaccent(${q}::text)) AS qn,
              '%' || like_escape(lower(f_unaccent(${q}::text))) || '%' AS pattern,
+             'C-' || substring(lower(${q}::text) FROM '^c-?(\\d+)$') AS case_id,
              search_tsquery(${words}::text[], ${phrases}::text[]) AS tsq
     ),
     scored AS (
       SELECT f.*,
         p.q <> '' AND f.entity_norm = p.qn AS m_exact,
         length(p.qn) >= 3 AND lower(f.source_id) LIKE like_escape(p.qn) || '%' AS m_source_id,
+        p.case_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = p.case_id
+        ) AS m_case,
         coalesce(f.tsv @@ p.tsq, false) AS m_text,
         length(p.qn) >= 2 AND f.entity_norm LIKE p.pattern AS m_entity_sub,
         length(p.qn) >= 3 AND coalesce(f.notes_norm LIKE p.pattern, false) AS m_notes_sub,
@@ -127,7 +132,7 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ),
     strict AS (
-      SELECT scored.*, (m_exact OR m_source_id OR m_text OR m_entity_sub OR m_notes_sub) AS m_strict FROM scored
+      SELECT scored.*, (m_exact OR m_source_id OR m_case OR m_text OR m_entity_sub OR m_notes_sub) AS m_strict FROM scored
     ),
     matched AS (
       SELECT strict.*, p.*,
@@ -140,12 +145,13 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
     )`;
 }
 
-// Exact entity or the whole source id first, then a literal piece of the entity or the
+// Exact entity, the whole source id or a case id first, then a literal piece of the entity or the
 // start of a source id, then full-text rank (entity A, notes B, source C), then substring in notes.
 // Fuzzy matches only appear on their own, ranked by similarity. Newest first breaks ties.
 const SCORE = `(
   m_exact::int * 100
   + CASE WHEN lower(source_id) = qn THEN 100 WHEN m_source_id THEN 20 ELSE 0 END
+  + m_case::int * 100
   + m_entity_sub::int * 20
   + CASE WHEN m_text THEN ts_rank_cd(tsv, tsq) * 10 ELSE 0 END
   + m_notes_sub::int
@@ -164,6 +170,7 @@ interface SearchRow extends FindingRow {
   score: number;
   m_exact: boolean;
   m_source_id: boolean;
+  m_case: boolean;
   m_text: boolean;
   m_entity_sub: boolean;
   m_notes_sub: boolean;
@@ -190,7 +197,7 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
       ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
     )
     SELECT ${findingColumns('page')},
-      page.score, page.m_exact, page.m_source_id, page.m_text, page.m_entity_sub, page.m_notes_sub, page.m_fuzzy, page.m_fuzzy_entity,
+      page.score, page.m_exact, page.m_source_id, page.m_case, page.m_text, page.m_entity_sub, page.m_notes_sub, page.m_fuzzy, page.m_fuzzy_entity,
       CASE WHEN page.m_text THEN ts_headline('fs_et', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_et,
       CASE WHEN page.m_text THEN ts_headline('fs_en', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_en,
       CASE WHEN page.m_text AND page.notes IS NOT NULL THEN ts_headline('fs_et', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_et,
@@ -221,6 +228,7 @@ function toHit(row: SearchRow, queryText: string): SearchHit {
   const matchedBy: MatchKind[] = [];
   if (row.m_exact) matchedBy.push('exact_entity');
   if (row.m_source_id) matchedBy.push('source_id');
+  if (row.m_case) matchedBy.push('case');
   if (row.m_text) matchedBy.push('text');
   if (row.m_entity_sub) matchedBy.push('entity_substring');
   if (row.m_notes_sub) matchedBy.push('notes_substring');

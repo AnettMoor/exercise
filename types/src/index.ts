@@ -8,7 +8,7 @@ export interface HealthResponse {
 
 export type FindingType = 'domain' | 'ip' | 'email' | 'username' | 'pseudonym' | 'wallet' | 'unknown';
 export type Language = 'et' | 'en' | 'unknown';
-export type MatchKind = 'exact_entity' | 'source_id' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
+export type MatchKind = 'exact_entity' | 'source_id' | 'case' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
 
 // [start, end) offsets in UTF-16 code units, as used by String.prototype.slice.
 export type Range = [number, number];

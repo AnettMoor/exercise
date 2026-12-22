@@ -82,8 +82,50 @@ a {
 }
 
 .filters select,
-.filters input[type='date'] {
+.filters input[type='date'],
+.combo input {
   width: 100%;
+  box-sizing: border-box;
+}
+
+.combo {
+  position: relative;
+}
+
+.combo-list {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0.2rem 0 0;
+  padding: 0.2rem 0;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.combo-list li {
+  display: flex;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.combo-list li.active,
+.combo-list li:hover {
+  background: var(--panel);
+}
+
+.combo-list li[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.combo-list .count {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .check {

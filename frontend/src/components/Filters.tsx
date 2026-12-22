@@ -1,6 +1,7 @@
 import type { CasesResponse, FindingType } from '@findings/types';
 import { TYPE_LABELS } from '../lib/format';
 import { FINDING_TYPES, type SearchState } from '../lib/route';
+import { CaseFilter } from './CaseFilter';
 
 interface Props {
   state: SearchState;
@@ -45,15 +46,7 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
 
       <fieldset>
         <legend>Case</legend>
-        <select aria-label="Case" value={state.caseId} onChange={(e) => onChange({ caseId: e.target.value })}>
-          <option value="">All cases</option>
-          {cases && <option value="none">No case ({cases.withoutCase})</option>}
-          {cases?.cases.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.id} ({c.findings})
-            </option>
-          ))}
-        </select>
+        <CaseFilter value={state.caseId} cases={cases} onChange={(caseId) => onChange({ caseId })} />
       </fieldset>
 
       <fieldset>

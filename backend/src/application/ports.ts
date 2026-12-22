@@ -52,7 +52,7 @@ export interface SearchCriteria {
 }
 
 // How a result matched, so the UI and MCP can explain it.
-export type MatchKind = 'exact_entity' | 'source_id' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
+export type MatchKind = 'exact_entity' | 'source_id' | 'case' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
 
 export interface SearchHit {
   finding: Finding;
