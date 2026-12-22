@@ -25,6 +25,8 @@ PostgreSQL was chosen over keeping the data in memory so that the project can sc
 
 The `observedAt` field is taken to mean the time the source saw the finding, not the time it was entered into the system. The time of import is stored separately.
 
+All times are converted to UTC on import and shown in Zulu time (`2026-09-10 11:11:30Z`) in the UI, the REST API and the MCP tools. The source data mixes `Z`, `+02:00`/`+03:00` offsets and epoch milliseconds, and the original value is kept next to the converted one.
+
 ### Copies
 
 The data contains 30 findings that were collected twice. Six are identical apart from their id. The other 24 differ only in formatting, such as tracking parameters in the URL, a trailing slash, a different timestamp format or letter case. No copy is deleted or merged in the database.
