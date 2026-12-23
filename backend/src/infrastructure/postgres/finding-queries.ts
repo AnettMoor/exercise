@@ -10,6 +10,7 @@ import type {
 import type { Finding, FindingType, Language, Range } from '../../domain/finding.js';
 import type { IssueFlag } from '../../domain/issues.js';
 import { mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
+import type { ParsedQuery } from '../../domain/search/query.js';
 
 // Thresholds chosen on the dataset: real misspellings score 0.53-0.82 against entities and
 // 0.60-0.77 against note words; unrelated words stay at or below 0.5 and 0.45.
@@ -72,30 +73,60 @@ class Params {
   }
 }
 
-// Every way a row can match. The conditions are ORed and the similarity scores are computed
-// per row, so Postgres scans the whole table: about 6 ms for the dataset. At a much larger
-// size this would need one indexed query per match kind (tsv GIN, trigram GIN) and a union.
-// The query text is normalized with the same f_unaccent as the stored columns (issue 63).
-// The source id is matched by its start, so `F-1040` lists F-10400 to F-10409 while typing.
-// A case id only matches whole, written as C-104, c-104 or c104; the case filter is for browsing.
-// Words are also matched one by one: each word by full text or as a piece of the notes, so
-// `phishing kampaania` finds `õngitsuskampaanias`, a compound the stemmer keeps as one word.
-// Fuzzy matching is a fallback ("did you mean"): it only applies when nothing matched
-// exactly, by text or as a substring. The vocabulary is small, so as an extra it would
-// add many unrelated near-misses (harbor.sable@... finding every other harbor/sable email).
-// A quoted phrase asks for those exact words in that order, so it turns fuzzy matching off.
-// The fallback is decided before the type filter, so the results and the type counts
-// (which ignore the type filter) always agree on whether fuzzy matches are in.
-function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: boolean): string {
-  const { query, filters, view } = criteria;
-  const q = params.add(query.text);
-  const words = params.add(query.words);
-  const phrases = params.add(query.phrases);
-  const fuzzy = params.add(query.phrases.length === 0);
+// The parts of the query the database derives from its text: the normalized form (same
+// f_unaccent as the stored columns, issue 63), a case id written as C-104, c-104 or c104, and
+// the full-text queries with their translations. They are computed in a statement of their own
+// and passed to the search as plain values. Written inline, search_tsquery() runs again for
+// every row Postgres rechecks, translation lookup included, which on a large table is over
+// a hundred times slower.
+interface PreparedQuery {
+  qn: string;
+  qnLength: number;
+  caseId: string | null;
+  tsq: string | null;
+  phraseTsq: string | null;
+  words: { tsq: string; terms: string[] }[];
+}
 
-  const typeFilter =
-    withTypeFilter && filters.types?.length ? `AND type = ANY (${params.add(filters.types)}::finding_type[])` : '';
+const EMPTY_QUERY: PreparedQuery = { qn: '', qnLength: 0, caseId: null, tsq: null, phraseTsq: null, words: [] };
 
+async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<PreparedQuery> {
+  if (query.text === '') return EMPTY_QUERY;
+  const { rows } = await pool.query<{
+    qn: string;
+    qn_length: number;
+    case_id: string | null;
+    tsq: string | null;
+    phrase_tsq: string | null;
+    words: { tsq: string; terms: string[] }[];
+  }>(
+    `SELECT lower(f_unaccent($1::text)) AS qn,
+            length(lower(f_unaccent($1::text)))::int AS qn_length,
+            'C-' || substring(lower($1::text) FROM '^c-?(\\d+)$') AS case_id,
+            search_tsquery($2::text[], $3::text[])::text AS tsq,
+            search_tsquery('{}', $3::text[])::text AS phrase_tsq,
+            coalesce((
+              SELECT json_agg(json_build_object(
+                       'tsq', search_word_query(u.word, u.n = cardinality($2::text[]))::text,
+                       'terms', search_word_terms(u.word)) ORDER BY u.n)
+              FROM unnest($2::text[]) WITH ORDINALITY AS u(word, n)
+            ), '[]') AS words`,
+    [query.text, query.words, query.phrases],
+  );
+  const row = rows[0];
+  if (!row) throw new Error('query preparation returned no row');
+  return {
+    qn: row.qn,
+    qnLength: row.qn_length,
+    caseId: row.case_id,
+    tsq: row.tsq,
+    phraseTsq: row.phrase_tsq,
+    words: row.words,
+  };
+}
+
+function filterConditions(criteria: SearchCriteria, params: Params): string[] {
+  const { filters, view } = criteria;
   const where: string[] = [];
   if (filters.caseId === null) {
     where.push('NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)');
@@ -109,57 +140,132 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
   if (filters.hasIssues !== undefined) where.push(filters.hasIssues ? 'cardinality(f.issues) > 0' : 'cardinality(f.issues) = 0');
   if (filters.issue) where.push(`${params.add(filters.issue)} = ANY (f.issues)`);
   if (view === 'unique') where.push('f.duplicate_of IS NULL');
+  return where;
+}
 
-  return `
-    p AS (
-      SELECT ${q}::text AS q,
-             lower(f_unaccent(${q}::text)) AS qn,
-             '%' || like_escape(lower(f_unaccent(${q}::text))) || '%' AS pattern,
-             'C-' || substring(lower(${q}::text) FROM '^c-?(\\d+)$') AS case_id,
-             search_tsquery(${words}::text[], ${phrases}::text[]) AS tsq,
-             search_tsquery('{}', ${phrases}::text[]) AS phrase_tsq
-    ),
-    -- One row per query word. MATERIALIZED so the translation lookups run once per search,
-    -- not once per finding in the correlated subquery that reads it.
-    w AS MATERIALIZED (
-      SELECT search_word_query(u.word, u.n = cardinality(${words}::text[])) AS tsq,
-             terms,
-             ARRAY(SELECT '%' || like_escape(t) || '%' FROM unnest(terms) t) AS patterns
-      FROM unnest(${words}::text[]) WITH ORDINALITY AS u(word, n),
-           LATERAL search_word_terms(u.word) AS terms
-    ),
-    scored AS (
-      SELECT f.*,
-        p.q <> '' AND f.entity_norm = p.qn AS m_exact,
-        length(p.qn) >= 3 AND lower(f.source_id) LIKE like_escape(p.qn) || '%' AS m_source_id,
-        p.case_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = p.case_id
-        ) AS m_case,
-        coalesce(f.tsv @@ p.tsq, false) AS m_text,
-        cardinality(${words}::text[]) > 0
-          AND (p.phrase_tsq IS NULL OR f.tsv @@ p.phrase_tsq)
-          AND NOT EXISTS (
-            SELECT 1 FROM w WHERE NOT (f.tsv @@ w.tsq OR coalesce(f.notes_norm LIKE ANY (w.patterns), false))
-          ) AS m_words,
-        length(p.qn) >= 2 AND f.entity_norm LIKE p.pattern AS m_entity_sub,
-        length(p.qn) >= 3 AND coalesce(f.notes_norm LIKE p.pattern, false) AS m_notes_sub,
-        ${fuzzy}::boolean AND length(p.qn) >= 4 AND similarity(f.entity_norm, p.qn) >= ${ENTITY_SIMILARITY} AS m_fuzzy_entity,
-        ${fuzzy}::boolean AND length(p.qn) >= 5 AND coalesce(word_similarity(p.qn, f.notes_norm) >= ${NOTES_WORD_SIMILARITY}, false) AS m_fuzzy_notes
-      FROM findings f, p
-      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+// One way a finding `f` can match. `ids` lists the matching ids where that is cheaper than
+// the condition, or is null when another way already lists them. `condition` is null when the
+// query can't match this way (too short, no case id).
+interface MatchSql {
+  flag: string;
+  condition: string | null;
+  ids?: string | null;
+}
+
+// Every way a row can match, each one readable through an index, so a search only reads the
+// rows that match: the GIN index on tsv, trigram indexes for pieces of the entity and the notes,
+// btree indexes for the exact entity and the start of the source id.
+// The source id is matched by its start, so `F-1040` lists F-10400 to F-10409 while typing.
+// A case id only matches whole; the case filter is for browsing.
+// Words are also matched one by one: each word by full text or as a piece of the notes, so
+// `phishing kampaania` finds `õngitsuskampaanias`, a compound the stemmer keeps as one word.
+// The conditions use the parameters directly rather than a CTE column, so that the planner
+// sees them as constants and can use the trigram and prefix indexes.
+function strictMatches(prepared: PreparedQuery, params: Params): MatchSql[] {
+  const { qn, qnLength, caseId, tsq, phraseTsq, words } = prepared;
+  if (qn === '') return STRICT_FLAGS.map((flag) => ({ flag, condition: null }));
+  const value = params.add(qn);
+  const piece = `'%' || like_escape(${value}) || '%'`;
+
+  const wordConditions = words.map((word) => {
+    const ways = [`f.tsv @@ ${params.add(word.tsq)}::tsquery`];
+    for (const term of word.terms) ways.push(`f.notes_norm LIKE '%' || like_escape(${params.add(term)}) || '%'`);
+    return `(${ways.join(' OR ')})`;
+  });
+  if (phraseTsq && wordConditions.length) wordConditions.push(`f.tsv @@ ${params.add(phraseTsq)}::tsquery`);
+
+  const caseValue = caseId ? params.add(caseId) : null;
+  return [
+    { flag: 'm_exact', condition: `f.entity_norm = ${value}` },
+    { flag: 'm_source_id', condition: qnLength >= 3 ? `lower(f.source_id) LIKE like_escape(${value}) || '%'` : null },
+    {
+      flag: 'm_case',
+      condition: caseValue && `EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${caseValue})`,
+      ids: `SELECT fc.finding_id AS id FROM finding_cases fc WHERE fc.case_id = ${caseValue}`,
+    },
+    // A row whose words all match as full text also matches word by word, so the text match
+    // only needs its own lookup for a query of quoted phrases alone. The flag reads the query
+    // from `p`, which the page statement joins in.
+    {
+      flag: 'm_text',
+      condition: tsq && 'f.tsv @@ p.tsq',
+      ids: tsq && !wordConditions.length ? `SELECT f.id FROM findings f WHERE f.tsv @@ ${params.add(tsq)}::tsquery` : null,
+    },
+    { flag: 'm_words', condition: wordConditions.length ? wordConditions.join(' AND ') : null },
+    { flag: 'm_entity_sub', condition: qnLength >= 2 ? `f.entity_norm LIKE ${piece}` : null },
+    { flag: 'm_notes_sub', condition: qnLength >= 3 ? `f.notes_norm LIKE ${piece}` : null },
+  ];
+}
+
+const STRICT_FLAGS = ['m_exact', 'm_source_id', 'm_case', 'm_text', 'm_words', 'm_entity_sub', 'm_notes_sub'];
+
+// Fuzzy matching is a fallback ("did you mean"): it only applies when nothing matched
+// exactly, by text or as a substring. The vocabulary is small, so as an extra it would
+// add many unrelated near-misses (harbor.sable@... finding every other harbor/sable email).
+// A quoted phrase asks for those exact words in that order, so it turns fuzzy matching off.
+// The trigram operators `%` and `%>` let the index find candidates (default thresholds 0.3 and
+// 0.6, no stricter than ours); the similarity functions then apply the real thresholds.
+function fuzzyMatches(criteria: SearchCriteria, prepared: PreparedQuery, params: Params) {
+  // Every parameter must appear in the statement, so the value is only added when it is used.
+  const allowed = criteria.query.phrases.length === 0 && prepared.qnLength >= 4;
+  const value = allowed ? params.add(prepared.qn) : '';
+  return {
+    entity: allowed && prepared.qnLength >= 4
+      ? `(f.entity_norm % ${value} AND similarity(f.entity_norm, ${value}) >= ${ENTITY_SIMILARITY})`
+      : null,
+    notes: allowed && prepared.qnLength >= 5
+      ? `(f.notes_norm %> ${value} AND word_similarity(${value}, f.notes_norm) >= ${NOTES_WORD_SIMILARITY})`
+      : null,
+  };
+}
+
+interface Found {
+  cte: string; // the `found` CTE: id and whether it matched only by the fuzzy fallback
+  flags: string; // the match flags as select-list columns over `f` joined to `found`
+}
+
+// The fallback is decided before the type filter, so the results and the type counts
+// (which ignore the type filter) always agree on whether fuzzy matches are in.
+function foundMatches(criteria: SearchCriteria, prepared: PreparedQuery, params: Params): Found {
+  const filters = filterConditions(criteria, params).map((condition) => ` AND ${condition}`).join('');
+  const strict = strictMatches(prepared, params);
+  const fuzzy = fuzzyMatches(criteria, prepared, params);
+
+  const flags = [
+    ...strict.map(({ flag, condition }) => (condition ? `coalesce(${condition}, false) AS ${flag}` : `false AS ${flag}`)),
+    `found.fuzzy AS m_fuzzy`,
+    fuzzy.entity ? `found.fuzzy AND coalesce(${fuzzy.entity}, false) AS m_fuzzy_entity` : 'false AS m_fuzzy_entity',
+  ].join(',\n        ');
+
+  if (prepared.qn === '') {
+    return { cte: `found AS (SELECT f.id, false AS fuzzy FROM findings f WHERE true${filters})`, flags };
+  }
+
+  const candidates = strict
+    .filter((match) => match.condition && match.ids !== null)
+    .map((match) => match.ids ?? `SELECT f.id FROM findings f WHERE ${match.condition}`)
+    .join('\n      UNION\n      ');
+  const fuzzyCondition = [fuzzy.entity, fuzzy.notes].filter(Boolean).join(' OR ');
+  const fallback = fuzzyCondition
+    ? `UNION ALL
+      SELECT f.id, true FROM findings f
+      WHERE NOT EXISTS (SELECT 1 FROM strict) AND (${fuzzyCondition})${filters}`
+    : '';
+
+  return {
+    cte: `
+    candidates AS (
+      ${candidates}
     ),
     strict AS (
-      SELECT scored.*, (m_exact OR m_source_id OR m_case OR m_text OR m_words OR m_entity_sub OR m_notes_sub) AS m_strict FROM scored
+      ${filters ? `SELECT f.id FROM findings f JOIN candidates c ON c.id = f.id WHERE true${filters}` : 'SELECT id FROM candidates'}
     ),
-    matched AS (
-      SELECT strict.*, p.*,
-        NOT m_strict AND (m_fuzzy_entity OR m_fuzzy_notes) AS m_fuzzy
-      FROM strict, p
-      WHERE (p.q = ''
-         OR m_strict
-         OR ((m_fuzzy_entity OR m_fuzzy_notes) AND NOT EXISTS (SELECT 1 FROM strict s WHERE s.m_strict)))
-        ${typeFilter}
-    )`;
+    found AS (
+      SELECT id, false AS fuzzy FROM strict
+      ${fallback}
+    )`,
+    flags,
+  };
 }
 
 // Exact entity, the whole source id or a case id first, then a literal piece of the entity or the
@@ -204,14 +310,29 @@ interface SearchRow extends FindingRow {
 }
 
 export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<SearchPage> {
+  const prepared = await prepareQuery(pool, criteria.query);
+
   const params = new Params();
-  const cte = matchCte(criteria, params, true);
+  const found = foundMatches(criteria, prepared, params);
+  const qn = params.add(prepared.qn);
+  const tsq = params.add(prepared.tsq);
+  const terms = params.add(prepared.words.flatMap((word) => word.terms));
+  const typeFilter = criteria.filters.types?.length
+    ? `WHERE f.type = ANY (${params.add(criteria.filters.types)}::finding_type[])`
+    : '';
   const limit = params.add(criteria.limit);
   const offset = params.add(criteria.offset);
   const order = ORDER[criteria.sort];
 
   const pageSql = `
-    WITH ${cte},
+    WITH ${found.cte},
+    p AS (SELECT ${qn}::text AS qn, ${tsq}::tsquery AS tsq),
+    matched AS (
+      SELECT f.*, p.*,
+        ${found.flags}
+      FROM found JOIN findings f ON f.id = found.id, p
+      ${typeFilter}
+    ),
     page AS (
       SELECT matched.*, ${SCORE}::float8 AS score FROM matched
       ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
@@ -223,7 +344,7 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
       CASE WHEN (page.m_text OR page.m_words) AND page.notes IS NOT NULL THEN ts_headline('fs_et', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_et,
       CASE WHEN (page.m_text OR page.m_words) AND page.notes IS NOT NULL THEN ts_headline('fs_en', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_en,
       CASE WHEN page.m_words AND NOT page.m_text THEN ARRAY(
-        SELECT DISTINCT t FROM w, unnest(w.terms) t WHERE page.notes_norm LIKE '%' || like_escape(t) || '%'
+        SELECT DISTINCT t FROM unnest(${terms}::text[]) t WHERE page.notes_norm LIKE '%' || like_escape(t) || '%'
       ) END AS word_pieces,
       (SELECT count(*) FROM findings g WHERE g.dedup_key = page.dedup_key)::int AS group_size
     FROM page
@@ -231,8 +352,8 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
 
   const facetParams = new Params();
   const facetSql = `
-    WITH ${matchCte(criteria, facetParams, false)}
-    SELECT type, count(*)::int AS count FROM matched GROUP BY type`;
+    WITH ${foundMatches(criteria, prepared, facetParams).cte}
+    SELECT f.type, count(*)::int AS count FROM found JOIN findings f ON f.id = found.id GROUP BY f.type`;
 
   const [page, facets] = await Promise.all([
     pool.query<SearchRow>(pageSql, params.values),
