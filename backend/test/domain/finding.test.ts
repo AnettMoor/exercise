@@ -83,12 +83,18 @@ test('near copies share dedup_key but not exact_key', () => {
   }
 });
 
-test('a different case, time, source or entity is not a copy', () => {
+test('a different case, time, source, entity or note is not a copy', () => {
   const base = cleanFinding(original).dedupKey;
   assert.notEqual(cleanFinding({ ...original, caseId: 'C-132' }).dedupKey, base);
   assert.notEqual(cleanFinding({ ...original, observedAt: '2026-10-31T06:35:40Z' }).dedupKey, base);
   assert.notEqual(cleanFinding({ ...original, sourceUrl: 'https://forum.example/31009' }).dedupKey, base);
   assert.notEqual(cleanFinding({ ...original, entity: 'other@quill-drift.test' }).dedupKey, base);
+  assert.notEqual(cleanFinding({ ...original, notes: 'A different observation.' }).dedupKey, base);
+});
+
+test('notes that differ only in spacing or letter case still make a copy', () => {
+  const base = cleanFinding({ ...original, notes: 'Seen in phishing kit config.' }).dedupKey;
+  assert.equal(cleanFinding({ ...original, notes: '  seen in  PHISHING kit config. ' }).dedupKey, base);
 });
 
 test('several problems in one record are all flagged', () => {

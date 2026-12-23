@@ -49,13 +49,15 @@ export function cleanFinding(raw: unknown): CleanFinding {
     sourceId,
     importKey,
     exactKey: sha256(canonicalJson(isRecord(raw) ? withoutId : raw)),
-    // Near copies share this: same thing, seen at the same time, at the same place, in the same cases.
+    // Near copies share this: same thing, seen at the same time, at the same place, in the same
+    // cases, saying the same. Notes count, so the unique view never hides a different note.
     dedupKey: JSON.stringify([
       typed.type,
       entity.toLowerCase(),
       source.canonical ?? '',
       time.observedAt?.toISOString() ?? time.observedRaw ?? '',
       [...cases.caseIds].sort(),
+      notes.notes?.toLowerCase().replace(/\s+/g, ' ').trim() ?? '',
     ]),
     type: typed.type,
     typeRaw,
