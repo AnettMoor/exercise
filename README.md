@@ -43,9 +43,9 @@ The generated id is derived from the record itself, so the same record gets the 
 
 ### Source links
 
-The task asks for each result to link to its source. Source URLs are shown, but never as clickable links. Any source can be a phishing page or an exploit kit, including an ordinary `https` address, and an analyst should open it on purpose in an isolated browser, not by a stray click.
+The detail view shows the source and has an "Open source" button, but the URL is never a plain link. Any source can be a phishing page or an exploit kit, including an ordinary `https` address, so it should be opened on purpose, not by a stray click.
 
-Every source URL is defanged before it leaves the server, in the REST API and the MCP tools alike: `https://chat.example/65984` becomes `hxxps[://]chat[.]example/65984`. The UI shows that form with its host (`chat.example`) as a label, and the copy button copies the defanged form too. Pasted into a ticket, a chat or a report, it stays a piece of text instead of turning back into a live link. Opening a source means restoring the URL by hand, which is the deliberate step it should be. The original URL is kept unchanged in the database.
+Every source URL is defanged before it leaves the server, in the REST API and the MCP tools alike: `https://chat.example/65984` becomes `hxxps[://]chat[.]example/65984`. The UI shows that form with its host (`chat.example`) as a label, so copied into a ticket, a chat or a report it stays a piece of text instead of turning back into a live link. The "Open source" button restores the URL in the browser, asks the analyst to confirm, and opens it in a new tab without a referrer or a handle back to the app. Only well-formed `http(s)` sources get the button. The original URL is kept unchanged in the database.
 
 The data also contains sources that are not web pages at all: `javascript:` and `data:` URLs, an address without a scheme, and an empty value. These are flagged and shown with the reason. An address without a scheme is not completed with `https://`, since what was meant cannot be verified.
 

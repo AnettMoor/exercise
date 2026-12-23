@@ -1,9 +1,9 @@
 import type { FindingDto } from '@findings/types';
 import { ISSUE_TEXT } from '../lib/format';
-import { CopyButton } from './CopyButton';
+import { OpenSourceButton } from './OpenSourceButton';
 
-// The source is shown defanged, as text, never as a link. Copying copies the defanged
-// form too, so pasting it anywhere doesn't create a live link.
+// The source is shown defanged, as text, never as a link. Only a well-formed http(s) source
+// gets a button that opens it, after a warning.
 export function Source({ finding }: { finding: FindingDto }) {
   const problem = ['unsafe_source_url', 'invalid_source_url'].find((issue) => finding.issues.includes(issue));
   const shown = finding.sourceUrl ?? finding.sourceRaw;
@@ -13,7 +13,7 @@ export function Source({ finding }: { finding: FindingDto }) {
     <span className="source">
       {finding.sourceLabel && <span className="source-label">{finding.sourceLabel}</span>}
       <code className="url">{shown}</code>
-      <CopyButton value={shown} />
+      {finding.sourceUrl && <OpenSourceButton defangedUrl={finding.sourceUrl} />}
       {problem && <span className="warning-text">{ISSUE_TEXT[problem]}</span>}
     </span>
   );

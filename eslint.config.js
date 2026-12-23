@@ -23,7 +23,8 @@ const noDangerousHtml = {
 };
 
 // No URL from the data may ever become clickable: sources can be malicious.
-// In-app navigation goes through InternalLink, the only file allowed a computed href.
+// In-app navigation goes through InternalLink, the only file allowed a computed href, and a
+// source opens only through OpenSourceButton, the only file allowed window.open.
 const noDataLinks = [
   {
     selector: "JSXAttribute[name.name=/^(href|formAction|action)$/] > JSXExpressionContainer",
@@ -31,7 +32,7 @@ const noDataLinks = [
   },
   {
     selector: "CallExpression[callee.object.name='window'][callee.property.name='open']",
-    message: 'window.open is banned: source URLs must never be opened from the app.',
+    message: 'window.open is banned. Sources open through <OpenSourceButton>, after a warning.',
   },
   {
     selector: "AssignmentExpression[left.property.name='href']",
@@ -61,5 +62,9 @@ export default tseslint.config(
   {
     files: ['frontend/src/components/InternalLink.tsx'],
     rules: { 'no-restricted-syntax': ['error', noDangerousHtml] },
+  },
+  {
+    files: ['frontend/src/components/OpenSourceButton.tsx'],
+    rules: { 'no-restricted-syntax': ['error', noDangerousHtml, ...noDataLinks.filter((rule) => !rule.selector.includes("'open'"))] },
   },
 );

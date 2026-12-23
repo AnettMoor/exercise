@@ -88,10 +88,17 @@ test('the detail view renders the trap records, their copies, related findings a
   }
 });
 
-test('unsafe sources are shown as text with the reason, never as a link', () => {
+test('unsafe sources are shown as text with the reason, never as a link, and cannot be opened', () => {
   for (const trap of TRAPS.filter((t) => t.issues.includes('unsafe_source_url'))) {
     const html = renderToString(createElement(Detail, { data: { finding: trap, raw: {}, copies: [], related: [] } }));
     assert.match(html, /<code class="url">(data|javascript):/, trap.sourceId);
     assert.doesNotMatch(html, /href="(data|javascript):/i, trap.sourceId);
+    assert.doesNotMatch(html, /Open source/, trap.sourceId);
   }
+});
+
+test('an http(s) source gets a button to open it, not a link', () => {
+  const html = renderToString(createElement(Detail, { data: { finding: TRAPS[0]!, raw: {}, copies: [], related: [] } }));
+  assert.match(html, /<button type="button" class="small">Open source<\/button>/);
+  assert.doesNotMatch(html, /href="https?:/);
 });
