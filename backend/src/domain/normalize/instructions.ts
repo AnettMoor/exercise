@@ -1,6 +1,6 @@
 // Text that addresses an AI reader instead of describing the finding, in English or Estonian.
 // It can appear in any field a source controls, not only in notes.
-// Each pattern has a description in our own words, so withheld text can be explained without
+// Each pattern has a description in our own words, so a flagged field can be explained without
 // quoting it. Patterns only catch known phrasing; reworded instructions get through.
 import { removeHiddenCharacters } from './text.js';
 
