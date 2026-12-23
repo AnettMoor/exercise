@@ -137,6 +137,13 @@ test('the unique view shows one row per copy group with its size', async () => {
   assert.equal(group?.groupSize, 2);
 });
 
+test('the unique view shows the copy that matched when the original does not', async () => {
+  const unique = await search('F-5', { view: 'unique' });
+  assert.equal(unique.total, 1);
+  assert.deepEqual(unique.items.map((h) => [h.finding.sourceId, h.groupSize]), [['F-5', 2]]);
+  assert.deepEqual(unique.typeCounts, { domain: 1 });
+});
+
 test('filters: type, case, no case, source, time range, issues', async () => {
   assert.deepEqual(await ids('', { filters: { types: ['pseudonym'] } }), ['F-3']);
   assert.deepEqual(await ids('', { filters: { caseId: 'C-102' } }), ['F-3']);

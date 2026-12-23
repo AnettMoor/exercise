@@ -126,7 +126,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
 }
 
 function filterConditions(criteria: SearchCriteria, params: Params): string[] {
-  const { filters, view } = criteria;
+  const { filters } = criteria;
   const where: string[] = [];
   if (filters.caseId === null) {
     where.push('NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)');
@@ -139,7 +139,6 @@ function filterConditions(criteria: SearchCriteria, params: Params): string[] {
   if (filters.to) where.push(`f.observed_at < ${params.add(filters.to)}`);
   if (filters.hasIssues !== undefined) where.push(filters.hasIssues ? 'cardinality(f.issues) > 0' : 'cardinality(f.issues) = 0');
   if (filters.issue) where.push(`${params.add(filters.issue)} = ANY (f.issues)`);
-  if (view === 'unique') where.push('f.duplicate_of IS NULL');
   return where;
 }
 
@@ -323,7 +322,11 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
   const limit = params.add(criteria.limit);
   const offset = params.add(criteria.offset);
   const order = ORDER[criteria.sort];
+  const unique = criteria.view === 'unique';
 
+  // The unique view collapses a copy group after matching, not before, so a group whose
+  // matching record is a copy still shows up, as that copy. The best match stands for the
+  // group, the original when it ties.
   const pageSql = `
     WITH ${found.cte},
     p AS (SELECT ${qn}::text AS qn, ${tsq}::tsquery AS tsq),
@@ -333,8 +336,16 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
       FROM found JOIN findings f ON f.id = found.id, p
       ${typeFilter}
     ),
-    page AS (
+    scored AS (
       SELECT matched.*, ${SCORE}::float8 AS score FROM matched
+    ),
+    shown AS (
+      ${unique
+        ? 'SELECT DISTINCT ON (dedup_key) * FROM scored ORDER BY dedup_key, score DESC, duplicate_of IS NULL DESC, id'
+        : 'SELECT * FROM scored'}
+    ),
+    page AS (
+      SELECT * FROM shown
       ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
     )
     SELECT ${findingColumns('page')},
@@ -353,7 +364,8 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
   const facetParams = new Params();
   const facetSql = `
     WITH ${foundMatches(criteria, prepared, facetParams).cte}
-    SELECT f.type, count(*)::int AS count FROM found JOIN findings f ON f.id = found.id GROUP BY f.type`;
+    SELECT f.type, count(${unique ? 'DISTINCT f.dedup_key' : '*'})::int AS count
+    FROM found JOIN findings f ON f.id = found.id GROUP BY f.type`;
 
   const [page, facets] = await Promise.all([
     pool.query<SearchRow>(pageSql, params.values),

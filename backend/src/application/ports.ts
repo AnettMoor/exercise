@@ -41,7 +41,7 @@ export interface SearchFilters {
 }
 
 export type SearchSort = 'relevance' | 'newest' | 'oldest';
-export type SearchView = 'all' | 'unique'; // unique: one row per copy group, the original
+export type SearchView = 'all' | 'unique'; // unique: one row per copy group, its best match
 
 export interface SearchCriteria {
   query: ParsedQuery;
