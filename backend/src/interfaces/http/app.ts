@@ -5,15 +5,17 @@ import type { Logger } from 'pino';
 import { z } from 'zod';
 import type { ErrorResponse, HealthResponse } from '@findings/types';
 import type { FindingRepository } from '../../application/ports.js';
+import { mcpRouter } from '../mcp/router.js';
 import { apiRouter } from './api.js';
 
 export interface AppDeps {
   logger: Logger;
   checkDatabase: () => Promise<boolean>;
   repository: FindingRepository;
+  allowedOrigins: string[]; // browser origins that may call /mcp
 }
 
-export function createApp({ logger, checkDatabase, repository }: AppDeps): express.Express {
+export function createApp({ logger, checkDatabase, repository, allowedOrigins }: AppDeps): express.Express {
   const app = express();
 
   app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
@@ -26,6 +28,7 @@ export function createApp({ logger, checkDatabase, repository }: AppDeps): expre
   });
 
   app.use('/api', apiRouter(repository));
+  app.use('/mcp', mcpRouter(repository, allowedOrigins));
 
   app.use((_req, res) => {
     const body: ErrorResponse = { error: { code: 'not_found', message: 'no such endpoint' } };

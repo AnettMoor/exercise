@@ -23,21 +23,23 @@ const typeList = z
 
 // A time with an explicit offset (no local times), or a date, which means that UTC day.
 // As `to`, a date includes the whole day.
-const instant = (endOfDay: boolean) =>
+export const instant = (endOfDay: boolean) =>
   z.union([z.iso.datetime({ offset: true }), z.iso.date()]).transform((value) => {
     if (value.includes('T')) return new Date(value);
     const midnight = new Date(`${value}T00:00:00Z`);
     return endOfDay ? new Date(midnight.getTime() + DAY_MS) : midnight;
   });
 
+// `none` asks for findings without a case.
+export const caseFilter = z
+  .union([z.literal('none'), z.string().regex(/^C-[0-9]+$/, 'expected a case id like C-101, or none')])
+  .transform((value) => (value === 'none' ? null : value));
+
 export const searchParams = z
   .strictObject({
     q: z.string().max(1000).optional(),
     type: typeList.optional(),
-    case: z
-      .union([z.literal('none'), z.string().regex(/^C-[0-9]+$/, 'expected a case id like C-101, or none')])
-      .transform((value) => (value === 'none' ? null : value))
-      .optional(),
+    case: caseFilter.optional(),
     source: z.string().trim().min(1).max(253).optional(),
     sourceId: z.string().trim().min(1).max(100).optional(),
     from: instant(false).optional(),

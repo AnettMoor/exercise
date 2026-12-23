@@ -10,6 +10,12 @@ const envSchema = z.object({
   MIGRATIONS_DIR: z.string().min(1).default('../database/migrations'),
   DATA_PATH: z.string().min(1).default('../database/findings.json'),
   GLOSSARY_PATH: z.string().min(1).default('../database/glossary.json'),
+  // Browser origins allowed to call /mcp, comma separated. Defaults to the app's own origin.
+  ALLOWED_ORIGINS: z
+    .string()
+    .transform((value) => value.split(',').map((part) => part.trim()).filter(Boolean))
+    .pipe(z.array(z.url({ protocol: /^https?$/ }).refine((url) => new URL(url).origin === url, 'expected an origin like http://127.0.0.1:3000')))
+    .optional(),
 });
 
 export interface Config {
@@ -20,6 +26,7 @@ export interface Config {
   migrationsDir: string;
   dataPath: string;
   glossaryPath: string;
+  allowedOrigins: string[];
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -27,7 +34,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }
-  const { DATABASE_URL, HOST, PORT, LOG_LEVEL, MIGRATIONS_DIR, DATA_PATH, GLOSSARY_PATH } = result.data;
+  const { DATABASE_URL, HOST, PORT, LOG_LEVEL, MIGRATIONS_DIR, DATA_PATH, GLOSSARY_PATH, ALLOWED_ORIGINS } = result.data;
   return {
     databaseUrl: DATABASE_URL,
     host: HOST,
@@ -36,5 +43,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     migrationsDir: path.resolve(MIGRATIONS_DIR),
     dataPath: path.resolve(DATA_PATH),
     glossaryPath: path.resolve(GLOSSARY_PATH),
+    allowedOrigins: ALLOWED_ORIGINS ?? [`http://${HOST}:${PORT}`, `http://localhost:${PORT}`],
   };
 }

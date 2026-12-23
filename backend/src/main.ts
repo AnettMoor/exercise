@@ -10,7 +10,12 @@ const logger = pino({ level: config.logLevel });
 const pool = createPool(config.databaseUrl, (error) => logger.error(error, 'idle database client failed'));
 
 const repository = new PostgresFindingRepository(pool);
-const app = createApp({ logger, checkDatabase: () => pingDatabase(pool), repository });
+const app = createApp({
+  logger,
+  checkDatabase: () => pingDatabase(pool),
+  repository,
+  allowedOrigins: config.allowedOrigins,
+});
 
 const server = app.listen(config.port, config.host, (error) => {
   if (error) {

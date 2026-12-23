@@ -33,6 +33,8 @@ export class FakeRepository implements FindingRepository {
   criteria: SearchCriteria | undefined;
   page: SearchPage = { total: 0, items: [], typeCounts: {} };
   stored: StoredFinding | null = null;
+  related: Finding[] = [];
+  sourceIdMatches: Finding[] = [];
   failWith: Error | undefined;
 
   async saveImport(): Promise<SaveResult> {
@@ -54,11 +56,11 @@ export class FakeRepository implements FindingRepository {
   }
 
   async getRelated(): Promise<Finding[]> {
-    return [];
+    return this.related;
   }
 
-  async findBySourceId(): Promise<Finding[]> {
-    return [];
+  async findBySourceId(sourceId: string): Promise<Finding[]> {
+    return this.sourceIdMatches.filter((finding) => finding.sourceId === sourceId);
   }
 
   async listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
