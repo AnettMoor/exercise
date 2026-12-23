@@ -78,6 +78,8 @@ class Params {
 // The query text is normalized with the same f_unaccent as the stored columns (issue 63).
 // The source id is matched by its start, so `F-1040` lists F-10400 to F-10409 while typing.
 // A case id only matches whole, written as C-104, c-104 or c104; the case filter is for browsing.
+// Words are also matched one by one: each word by full text or as a piece of the notes, so
+// `phishing kampaania` finds `õngitsuskampaanias`, a compound the stemmer keeps as one word.
 // Fuzzy matching is a fallback ("did you mean"): it only applies when nothing matched
 // exactly, by text or as a substring. The vocabulary is small, so as an extra it would
 // add many unrelated near-misses (harbor.sable@... finding every other harbor/sable email).
@@ -114,7 +116,17 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
              lower(f_unaccent(${q}::text)) AS qn,
              '%' || like_escape(lower(f_unaccent(${q}::text))) || '%' AS pattern,
              'C-' || substring(lower(${q}::text) FROM '^c-?(\\d+)$') AS case_id,
-             search_tsquery(${words}::text[], ${phrases}::text[]) AS tsq
+             search_tsquery(${words}::text[], ${phrases}::text[]) AS tsq,
+             search_tsquery('{}', ${phrases}::text[]) AS phrase_tsq
+    ),
+    -- One row per query word. MATERIALIZED so the translation lookups run once per search,
+    -- not once per finding in the correlated subquery that reads it.
+    w AS MATERIALIZED (
+      SELECT search_word_query(u.word, u.n = cardinality(${words}::text[])) AS tsq,
+             terms,
+             ARRAY(SELECT '%' || like_escape(t) || '%' FROM unnest(terms) t) AS patterns
+      FROM unnest(${words}::text[]) WITH ORDINALITY AS u(word, n),
+           LATERAL search_word_terms(u.word) AS terms
     ),
     scored AS (
       SELECT f.*,
@@ -124,6 +136,11 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
           SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = p.case_id
         ) AS m_case,
         coalesce(f.tsv @@ p.tsq, false) AS m_text,
+        cardinality(${words}::text[]) > 0
+          AND (p.phrase_tsq IS NULL OR f.tsv @@ p.phrase_tsq)
+          AND NOT EXISTS (
+            SELECT 1 FROM w WHERE NOT (f.tsv @@ w.tsq OR coalesce(f.notes_norm LIKE ANY (w.patterns), false))
+          ) AS m_words,
         length(p.qn) >= 2 AND f.entity_norm LIKE p.pattern AS m_entity_sub,
         length(p.qn) >= 3 AND coalesce(f.notes_norm LIKE p.pattern, false) AS m_notes_sub,
         ${fuzzy}::boolean AND length(p.qn) >= 4 AND similarity(f.entity_norm, p.qn) >= ${ENTITY_SIMILARITY} AS m_fuzzy_entity,
@@ -132,7 +149,7 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ),
     strict AS (
-      SELECT scored.*, (m_exact OR m_source_id OR m_case OR m_text OR m_entity_sub OR m_notes_sub) AS m_strict FROM scored
+      SELECT scored.*, (m_exact OR m_source_id OR m_case OR m_text OR m_words OR m_entity_sub OR m_notes_sub) AS m_strict FROM scored
     ),
     matched AS (
       SELECT strict.*, p.*,
@@ -146,7 +163,8 @@ function matchCte(criteria: SearchCriteria, params: Params, withTypeFilter: bool
 }
 
 // Exact entity, the whole source id or a case id first, then a literal piece of the entity or the
-// start of a source id, then full-text rank (entity A, notes B, source C), then substring in notes.
+// start of a source id, then full-text rank (entity A, notes B, source C), then substring in notes,
+// which includes words matched one by one when the whole query did not match as full text.
 // Fuzzy matches only appear on their own, ranked by similarity. Newest first breaks ties.
 const SCORE = `(
   m_exact::int * 100
@@ -154,7 +172,7 @@ const SCORE = `(
   + m_case::int * 100
   + m_entity_sub::int * 20
   + CASE WHEN m_text THEN ts_rank_cd(tsv, tsq) * 10 ELSE 0 END
-  + m_notes_sub::int
+  + (m_notes_sub OR (m_words AND NOT m_text))::int
   + CASE WHEN m_fuzzy THEN greatest(similarity(entity_norm, qn), coalesce(word_similarity(qn, notes_norm), 0)) ELSE 0 END
 )`;
 
@@ -172,6 +190,7 @@ interface SearchRow extends FindingRow {
   m_source_id: boolean;
   m_case: boolean;
   m_text: boolean;
+  m_words: boolean;
   m_entity_sub: boolean;
   m_notes_sub: boolean;
   m_fuzzy: boolean;
@@ -180,6 +199,7 @@ interface SearchRow extends FindingRow {
   entity_en: string | null;
   notes_et: string | null;
   notes_en: string | null;
+  word_pieces: string[] | null;
   group_size: number;
 }
 
@@ -197,11 +217,14 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
       ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
     )
     SELECT ${findingColumns('page')},
-      page.score, page.m_exact, page.m_source_id, page.m_case, page.m_text, page.m_entity_sub, page.m_notes_sub, page.m_fuzzy, page.m_fuzzy_entity,
-      CASE WHEN page.m_text THEN ts_headline('fs_et', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_et,
-      CASE WHEN page.m_text THEN ts_headline('fs_en', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_en,
-      CASE WHEN page.m_text AND page.notes IS NOT NULL THEN ts_headline('fs_et', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_et,
-      CASE WHEN page.m_text AND page.notes IS NOT NULL THEN ts_headline('fs_en', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_en,
+      page.score, page.m_exact, page.m_source_id, page.m_case, page.m_text, page.m_words, page.m_entity_sub, page.m_notes_sub, page.m_fuzzy, page.m_fuzzy_entity,
+      CASE WHEN page.m_text OR page.m_words THEN ts_headline('fs_et', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_et,
+      CASE WHEN page.m_text OR page.m_words THEN ts_headline('fs_en', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_en,
+      CASE WHEN (page.m_text OR page.m_words) AND page.notes IS NOT NULL THEN ts_headline('fs_et', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_et,
+      CASE WHEN (page.m_text OR page.m_words) AND page.notes IS NOT NULL THEN ts_headline('fs_en', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_en,
+      CASE WHEN page.m_words AND NOT page.m_text THEN ARRAY(
+        SELECT DISTINCT t FROM w, unnest(w.terms) t WHERE page.notes_norm LIKE '%' || like_escape(t) || '%'
+      ) END AS word_pieces,
       (SELECT count(*) FROM findings g WHERE g.dedup_key = page.dedup_key)::int AS group_size
     FROM page
     ORDER BY ${order}`;
@@ -231,7 +254,7 @@ function toHit(row: SearchRow, queryText: string): SearchHit {
   if (row.m_case) matchedBy.push('case');
   if (row.m_text) matchedBy.push('text');
   if (row.m_entity_sub) matchedBy.push('entity_substring');
-  if (row.m_notes_sub) matchedBy.push('notes_substring');
+  if (row.m_notes_sub || (row.m_words && !row.m_text)) matchedBy.push('notes_substring');
   if (row.m_fuzzy) matchedBy.push('fuzzy');
 
   // A fuzzy entity match is a near-miss of the whole entity, so the whole entity is marked.
@@ -249,6 +272,7 @@ function toHit(row: SearchRow, queryText: string): SearchHit {
     row.notes_et ? rangesFromMarkers(row.notes_et, notes) : [],
     row.notes_en ? rangesFromMarkers(row.notes_en, notes) : [],
     row.m_notes_sub ? substringRanges(notes, queryText) : [],
+    ...(row.word_pieces ?? []).map((piece) => substringRanges(notes, piece)),
   );
 
   return {

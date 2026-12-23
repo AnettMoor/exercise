@@ -51,6 +51,13 @@ describe('search on the real dataset', { skip }, () => {
     assert.deepEqual(notesOf(page.items[0]), ['kampaania']);
   });
 
+  test('several words with a compound: phishing kampaania finds all 64 Estonian notes', async () => {
+    const page = await search('phishing kampaania');
+    assert.equal(page.total, 64);
+    for (const hit of page.items) assert.equal(hit.finding.lang, 'et');
+    assert.deepEqual(notesOf(page.items[0]), ['õngitsuskampaanias']);
+  });
+
   test('cross-language: phishing finds English and Estonian notes', async () => {
     const page = await search('phishing', { limit: 100 });
     assert.equal(page.total, 127);

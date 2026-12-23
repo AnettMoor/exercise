@@ -106,6 +106,28 @@ test('cross-language: phishing finds the Estonian note too, highlighted', async 
   assert.deepEqual(estonian?.highlights.notes.map(([a, b]) => notes.slice(a, b)), ['õngitsuskampaanias']);
 });
 
+test('several words: each may match inside an Estonian compound, in any order', async () => {
+  for (const query of ['phishing kampaania', 'kampaania phishing', 'õngitsus campaign', 'kasutaja kampaania']) {
+    assert.deepEqual(await ids(query), ['F-4', 'F-5'], query);
+  }
+  const [hit] = (await search('phishing kampaania', { view: 'unique' })).items;
+  const notes = hit?.finding.notes ?? '';
+  assert.deepEqual(hit?.highlights.notes.map(([a, b]) => notes.slice(a, b)), ['õngitsuskampaanias']);
+  assert.deepEqual(hit?.matchedBy, ['notes_substring']);
+});
+
+test('a translation is found inside a compound', async () => {
+  const [hit] = (await search('campaign', { view: 'unique' })).items;
+  const notes = hit?.finding.notes ?? '';
+  assert.equal(hit?.finding.sourceId, 'F-4');
+  assert.deepEqual(hit?.highlights.notes.map(([a, b]) => notes.slice(a, b)), ['kampaania']);
+});
+
+test('every word still has to match, and short words are not looked for inside other words', async () => {
+  assert.deepEqual(await ids('phishing beaconing'), []);
+  assert.deepEqual(await ids('kampaania kit'), []); // kit is not a piece of anything in F-4
+});
+
 test('the unique view shows one row per copy group with its size', async () => {
   const all = await search('onyx-quill.test');
   const unique = await search('onyx-quill.test', { view: 'unique' });
