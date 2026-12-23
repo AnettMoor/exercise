@@ -49,6 +49,10 @@ Every source URL is defanged before it leaves the server, in the REST API and th
 
 The data also contains sources that are not web pages at all: `javascript:` and `data:` URLs, an address without a scheme, and an empty value. These are flagged and shown with the reason. An address without a scheme is not completed with `https://`, since what was meant cannot be verified.
 
+### Encryption
+
+The database is not encrypted by the application. Search needs readable text, so encrypted columns could not be searched, and an attacker who gets into the app or its database password would read the data anyway. Protection belongs at the infrastructure level instead: disk encryption (FileVault locally, encrypted volumes on a server), TLS between the API and the database once they run on separate machines, encrypted backups, and a real database password in place of the development default. Logs contain search queries and need the same protection.
+
 ## Cross-language search
 
 This project uses PostgreSQL full-text search with Estonian and English stemming, combined with a hand-maintained translation table for searching across the two languages.
