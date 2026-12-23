@@ -35,7 +35,7 @@ export function FindingDetail({ id, backTo }: { id: string; backTo: string }) {
   );
 }
 
-function Detail({ data }: { data: FindingDetailResponse }) {
+export function Detail({ data }: { data: FindingDetailResponse }) {
   const { finding } = data;
   return (
     <>
