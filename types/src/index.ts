@@ -61,6 +61,12 @@ export interface FindingDetailResponse {
   related: FindingDto[];
 }
 
+// 300 from /api/findings/:id when a source id is shared by several findings.
+export interface AmbiguousIdResponse {
+  error: { code: 'ambiguous_id'; message: string };
+  choices: FindingDto[];
+}
+
 export interface CaseDto {
   id: string;
   findings: number;

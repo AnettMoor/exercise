@@ -1,6 +1,6 @@
 // The MCP tools. Each one validates its arguments and calls the same use case as the REST route.
 import { z } from 'zod';
-import { findBySourceId, getFinding, type FindingDetail } from '../../application/get-finding.js';
+import { resolveFinding } from '../../application/get-finding.js';
 import { listCases } from '../../application/list-cases.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
@@ -54,10 +54,7 @@ export const TOOLS = [
     args: getFindingArgs,
     result: getFindingResult,
     async run(repository, args) {
-      const ids = (await findBySourceId(repository, args.id)).map((finding) => finding.id);
-      const details = (await Promise.all((ids.length ? ids : [args.id]).map((id) => getFinding(repository, id)))).filter(
-        (detail): detail is FindingDetail => detail !== null,
-      );
+      const details = await resolveFinding(repository, args.id);
       if (details.length === 0) return toolError(`No finding with id ${JSON.stringify(args.id)}.`);
       return toolResult(toDetailResult(details));
     },

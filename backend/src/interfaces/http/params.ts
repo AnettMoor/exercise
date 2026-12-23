@@ -75,6 +75,7 @@ export function toSearchRequest(p: SearchParams): SearchRequest & { limit: numbe
   };
 }
 
+// A finding id (UUID) or a source id such as F-10578.
 export const findingIdParams = z.strictObject({
-  id: z.uuid('expected a finding id (UUID)'),
+  id: z.string().trim().min(1).max(100),
 });

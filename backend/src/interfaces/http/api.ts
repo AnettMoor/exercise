@@ -1,7 +1,7 @@
 // REST routes. They only validate input, call a use case and map the result.
 import express from 'express';
-import type { CasesResponse, ErrorResponse, FindingDetailResponse, SearchResponse, TypesResponse } from '@findings/types';
-import { getFinding } from '../../application/get-finding.js';
+import type { AmbiguousIdResponse, CasesResponse, ErrorResponse, FindingDetailResponse, SearchResponse, TypesResponse } from '@findings/types';
+import { resolveFinding } from '../../application/get-finding.js';
 import { listCases } from '../../application/list-cases.js';
 import { listTypes } from '../../application/list-types.js';
 import type { FindingRepository } from '../../application/ports.js';
@@ -32,10 +32,20 @@ export function apiRouter(repository: FindingRepository): express.Router {
 
   router.get('/findings/:id', async (req, res) => {
     const { id } = findingIdParams.parse(req.params);
-    const detail = await getFinding(repository, id);
+    const details = await resolveFinding(repository, id);
+    const [detail] = details;
     if (!detail) {
       const body: ErrorResponse = { error: { code: 'not_found', message: 'finding not found' } };
       res.status(404).json(body);
+      return;
+    }
+    // A source id shared by several findings: the client picks one by its finding id.
+    if (details.length > 1) {
+      const body: AmbiguousIdResponse = {
+        error: { code: 'ambiguous_id', message: `${details.length} findings have source id ${id}` },
+        choices: details.map((choice) => toFindingDto(choice.finding)),
+      };
+      res.status(300).json(body);
       return;
     }
     const body: FindingDetailResponse = {

@@ -105,13 +105,33 @@ test('results: source URLs defanged, times in Zulu, issues included', async () =
   assert.doesNotMatch(res.text, /https?:\/\//);
 });
 
-test('finding detail: 400 for a malformed id, 404 for an unknown one', async () => {
+test('finding detail: 404 for an unknown finding id or source id', async () => {
   const { app } = setup();
+  for (const id of ['0190a3b4-0000-8000-8000-0000000000ff', 'F-99999']) {
+    const res = await request(app).get(`/api/findings/${id}`);
+    assert.equal(res.status, 404, id);
+    assert.deepEqual(res.body, { error: { code: 'not_found', message: 'finding not found' } });
+  }
+  assert.equal((await request(app).get(`/api/findings/${'F'.repeat(101)}`)).status, 400);
+});
+
+test('finding detail: a source id gives the finding, or a choice when several share it', async () => {
+  const { repository, app } = setup();
+  const finding = sampleFinding();
+  repository.stored = { finding, raw: { id: 'F-10028' }, exactKey: 'e', dedupKey: 'd' };
+  repository.sourceIdMatches = [finding];
   let res = await request(app).get('/api/findings/F-10028');
-  assert.equal(res.status, 400);
-  res = await request(app).get('/api/findings/0190a3b4-0000-8000-8000-0000000000ff');
-  assert.equal(res.status, 404);
-  assert.deepEqual(res.body, { error: { code: 'not_found', message: 'finding not found' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.finding.id, finding.id);
+
+  const other = sampleFinding({ id: '0190a3b4-0000-8000-8000-000000000002', type: 'wallet' });
+  repository.sourceIdMatches = [finding, other];
+  repository.getById = async (id) => (id === finding.id || id === other.id ? { ...repository.stored!, finding: id === other.id ? other : finding } : null);
+  res = await request(app).get('/api/findings/F-10028');
+  assert.equal(res.status, 300);
+  assert.equal(res.body.error.code, 'ambiguous_id');
+  assert.deepEqual(res.body.choices.map((choice: { id: string }) => choice.id), [finding.id, other.id]);
+  assert.doesNotMatch(res.text, /https?:\/\//);
 });
 
 test('finding detail: the raw record keeps everything but its sourceUrl is defanged', async () => {

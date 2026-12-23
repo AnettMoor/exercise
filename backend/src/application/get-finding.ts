@@ -50,3 +50,12 @@ export async function findBySourceId(
   const trimmed = sourceId.trim();
   return trimmed ? repository.findBySourceId(trimmed) : [];
 }
+
+// A finding id (UUID) or a source id. Our id names one finding; a source id may name several.
+export async function resolveFinding(repository: FindingRepository, id: string): Promise<FindingDetail[]> {
+  const byId = await getFinding(repository, id.trim());
+  if (byId) return [byId];
+  const matches = await findBySourceId(repository, id);
+  const details = await Promise.all(matches.map((finding) => getFinding(repository, finding.id)));
+  return details.filter((detail): detail is FindingDetail => detail !== null);
+}
