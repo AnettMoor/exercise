@@ -59,7 +59,7 @@ describe('MCP on the real dataset', { skip }, () => {
     db = await createMigratedDatabase();
     const repository = new PostgresFindingRepository(db.pool);
     await importFindings({ source: new JsonFindingSource(config.dataPath), repository });
-    app = createApp({ logger, checkDatabase: () => pingDatabase(db.pool), repository, allowedOrigins: [], allowedHosts: ['127.0.0.1'] });
+    app = createApp({ logger, checkDatabase: () => pingDatabase(db.pool), repository, allowedOrigins: [], allowedHosts: ['127.0.0.1'], mcpCallsPerMinute: 1000 });
   });
 
   after(async () => {

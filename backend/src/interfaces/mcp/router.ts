@@ -3,6 +3,8 @@
 // body, never a stream. Written by hand rather than with the SDK (README: MCP).
 import express from 'express';
 import type { FindingRepository } from '../../application/ports.js';
+import { createRateLimiter, type RateLimiter } from './rate-limit.js';
+import { toolError } from './results.js';
 import { callTool, TOOL_LIST } from './tools.js';
 
 export const PROTOCOL_VERSION = '2026-07-28';
@@ -85,7 +87,13 @@ function checkVersionAndHeaders(req: express.Request, method: string, params: Re
   }
 }
 
-async function dispatch(repository: FindingRepository, method: string, params: Record<string, unknown>, log: express.Response['log']) {
+async function dispatch(
+  repository: FindingRepository,
+  method: string,
+  params: Record<string, unknown>,
+  log: express.Response['log'],
+  takeCall: () => ReturnType<RateLimiter['take']>,
+) {
   switch (method) {
     case 'server/discover':
       return { supportedVersions: SUPPORTED_VERSIONS, capabilities: { tools: {} }, instructions: INSTRUCTIONS, ...CACHE };
@@ -99,6 +107,13 @@ async function dispatch(repository: FindingRepository, method: string, params: R
       if (args !== undefined && !isObject(args)) throw new McpError(400, INVALID_PARAMS, 'params.arguments must be an object');
       // Logged for security auditing, like the REST query string.
       log.info({ mcpTool: name, arguments: args }, 'mcp tool call');
+      // The spec requires a rate limit on tool calls. Over it, the agent gets a tool error it can
+      // read and wait on, rather than a transport error it may retry at once.
+      const { allowed, retryAfterSeconds } = takeCall();
+      if (!allowed) {
+        log.warn({ mcpTool: name }, 'mcp tool call rate limited');
+        return toolError(`Rate limit exceeded. Try again in ${retryAfterSeconds} seconds.`);
+      }
       const result = await callTool(repository, name, args);
       if (!result) throw new McpError(400, INVALID_PARAMS, `Unknown tool: ${name}`);
       return result;
@@ -108,8 +123,9 @@ async function dispatch(repository: FindingRepository, method: string, params: R
   }
 }
 
-export function mcpRouter(repository: FindingRepository, allowedOrigins: string[]): express.Router {
+export function mcpRouter(repository: FindingRepository, allowedOrigins: string[], callsPerMinute: number): express.Router {
   const router = express.Router();
+  const limiter = createRateLimiter(callsPerMinute);
 
   // A browser page from another origin must not reach the endpoint (DNS rebinding).
   // Clients that aren't browsers send no Origin.
@@ -165,7 +181,8 @@ export function mcpRouter(repository: FindingRepository, allowedOrigins: string[
         });
       }
       checkVersionAndHeaders(req, method, params);
-      const result = await dispatch(repository, method, params, res.log);
+      // Without auth the client address is the only identity there is.
+      const result = await dispatch(repository, method, params, res.log, () => limiter.take(req.ip ?? 'unknown'));
       res.json({
         jsonrpc: '2.0',
         id,

@@ -14,9 +14,17 @@ export interface AppDeps {
   repository: FindingRepository;
   allowedOrigins: string[]; // browser origins that may call /mcp
   allowedHosts: string[]; // host names the app answers to, without ports
+  mcpCallsPerMinute?: number; // per client address
 }
 
-export function createApp({ logger, checkDatabase, repository, allowedOrigins, allowedHosts }: AppDeps): express.Express {
+export function createApp({
+  logger,
+  checkDatabase,
+  repository,
+  allowedOrigins,
+  allowedHosts,
+  mcpCallsPerMinute = 60,
+}: AppDeps): express.Express {
   const app = express();
 
   // DNS rebinding: a website can point its own name at 127.0.0.1 and then read the API as if it
@@ -40,7 +48,7 @@ export function createApp({ logger, checkDatabase, repository, allowedOrigins, a
   });
 
   app.use('/api', apiRouter(repository));
-  app.use('/mcp', mcpRouter(repository, allowedOrigins));
+  app.use('/mcp', mcpRouter(repository, allowedOrigins, mcpCallsPerMinute));
 
   app.use((_req, res) => {
     const body: ErrorResponse = { error: { code: 'not_found', message: 'no such endpoint' } };

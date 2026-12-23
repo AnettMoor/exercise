@@ -10,6 +10,10 @@ const envSchema = z.object({
   MIGRATIONS_DIR: z.string().min(1).default('../database/migrations'),
   DATA_PATH: z.string().min(1).default('../database/findings.json'),
   GLOSSARY_PATH: z.string().min(1).default('../database/glossary.json'),
+  // Longest a query from the API may run before Postgres cancels it.
+  STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(5000),
+  // MCP tool calls allowed per client address per minute.
+  MCP_CALLS_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
   // Browser origins allowed to call /mcp, comma separated. Defaults to the app's own origin.
   ALLOWED_ORIGINS: z
     .string()
@@ -35,6 +39,8 @@ export interface Config {
   glossaryPath: string;
   allowedOrigins: string[];
   allowedHosts: string[];
+  statementTimeoutMs: number;
+  mcpCallsPerMinute: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -42,8 +48,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }
-  const { DATABASE_URL, HOST, PORT, LOG_LEVEL, MIGRATIONS_DIR, DATA_PATH, GLOSSARY_PATH, ALLOWED_ORIGINS, ALLOWED_HOSTS } =
-    result.data;
+  const {
+    DATABASE_URL,
+    HOST,
+    PORT,
+    LOG_LEVEL,
+    MIGRATIONS_DIR,
+    DATA_PATH,
+    GLOSSARY_PATH,
+    STATEMENT_TIMEOUT_MS,
+    MCP_CALLS_PER_MINUTE,
+    ALLOWED_ORIGINS,
+    ALLOWED_HOSTS,
+  } = result.data;
   return {
     databaseUrl: DATABASE_URL,
     host: HOST,
@@ -54,5 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     glossaryPath: path.resolve(GLOSSARY_PATH),
     allowedOrigins: ALLOWED_ORIGINS ?? [`http://${HOST}:${PORT}`, `http://localhost:${PORT}`],
     allowedHosts: ALLOWED_HOSTS ?? ['127.0.0.1', 'localhost', '[::1]'],
+    statementTimeoutMs: STATEMENT_TIMEOUT_MS,
+    mcpCallsPerMinute: MCP_CALLS_PER_MINUTE,
   };
 }

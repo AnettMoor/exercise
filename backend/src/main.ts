@@ -7,7 +7,7 @@ import { createApp } from './interfaces/http/app.js';
 
 const config = loadConfig();
 const logger = pino({ level: config.logLevel });
-const pool = createPool(config.databaseUrl, (error) => logger.error(error, 'idle database client failed'));
+const pool = createPool(config.databaseUrl, (error) => logger.error(error, 'idle database client failed'), config.statementTimeoutMs);
 
 const repository = new PostgresFindingRepository(pool);
 const app = createApp({
@@ -16,6 +16,7 @@ const app = createApp({
   repository,
   allowedOrigins: config.allowedOrigins,
   allowedHosts: config.allowedHosts,
+  mcpCallsPerMinute: config.mcpCallsPerMinute,
 });
 
 const server = app.listen(config.port, config.host, (error) => {

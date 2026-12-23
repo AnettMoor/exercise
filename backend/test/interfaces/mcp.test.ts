@@ -11,9 +11,16 @@ const logger = pino({ level: 'silent' });
 const VERSION = '2026-07-28';
 const ORIGIN = 'http://127.0.0.1:3000';
 
-function setup() {
+function setup(mcpCallsPerMinute?: number) {
   const repository = new FakeRepository();
-  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [ORIGIN], allowedHosts: ['127.0.0.1'] });
+  const app = createApp({
+    logger,
+    checkDatabase: async () => true,
+    repository,
+    allowedOrigins: [ORIGIN],
+    allowedHosts: ['127.0.0.1'],
+    mcpCallsPerMinute,
+  });
   return { repository, app };
 }
 
@@ -403,6 +410,20 @@ test('notifications are accepted without a body', async () => {
   const res = await rpc(app, 'notifications/cancelled', {}, {}, { jsonrpc: '2.0', method: 'notifications/cancelled', params: {} });
   assert.equal(res.status, 202);
   assert.equal(res.text, '');
+});
+
+test('tool calls over the rate limit are a tool error the agent can wait on; other methods are not counted', async () => {
+  const { repository, app } = setup(2);
+  await call(app, 'list_cases');
+  await rpc(app, 'tools/list');
+  await call(app, 'list_cases');
+  repository.criteria = undefined;
+  const res = await call(app, 'search_findings', { query: 'x' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.result.isError, true);
+  assert.match(res.body.result.content[0].text, /^Rate limit exceeded\. Try again in \d+ seconds\.$/);
+  assert.equal(repository.criteria, undefined, 'the repository is not called');
+  assert.equal((await rpc(app, 'tools/list')).status, 200);
 });
 
 test('a failing repository gives an internal error without details', async () => {
