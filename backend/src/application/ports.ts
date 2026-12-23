@@ -1,4 +1,5 @@
 import type { CleanFinding, Finding, FindingType, Range } from '../domain/finding.js';
+import type { GlossaryConcept } from '../domain/glossary.js';
 import type { IssueFlag } from '../domain/issues.js';
 import type { ParsedQuery } from '../domain/search/query.js';
 
@@ -92,4 +93,30 @@ export interface FindingRepository {
   getRelated(finding: StoredFinding, limit: number): Promise<Finding[]>;
   findBySourceId(sourceId: string): Promise<Finding[]>;
   listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }>;
+}
+
+export interface GlossaryData {
+  location: string;
+  concepts: GlossaryConcept[];
+}
+
+export interface GlossarySource {
+  read(): Promise<GlossaryData>;
+}
+
+export interface GlossaryTerm {
+  lang: string;
+  term: string;
+}
+
+export interface GlossaryResult {
+  concepts: number;
+  terms: number;
+  skipped: GlossaryTerm[]; // terms with nothing searchable in them, such as stopwords
+  incomplete: number[]; // concepts (by position in the file) left with fewer than two languages
+}
+
+export interface GlossaryRepository {
+  // Replaces the whole glossary atomically.
+  replaceGlossary(concepts: GlossaryConcept[]): Promise<GlossaryResult>;
 }

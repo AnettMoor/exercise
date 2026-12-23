@@ -1,0 +1,27 @@
+{
+  "concepts": [
+    { "et": ["aadress"], "en": ["address"] },
+    { "et": ["allikas"], "en": ["source"] },
+    { "et": ["domeen"], "en": ["domain"] },
+    { "et": ["ebakindel"], "en": ["uncertain"] },
+    { "et": ["fail"], "en": ["file"] },
+    { "et": ["kampaania"], "en": ["campaign"] },
+    { "et": ["kasutaja"], "en": ["user"] },
+    { "et": ["kontroll"], "en": ["verification"] },
+    { "et": ["korduv"], "en": ["repeated"] },
+    { "et": ["lekkinud"], "en": ["leaked"] },
+    { "et": ["parool"], "en": ["password"] },
+    { "et": ["päev"], "en": ["day"] },
+    { "et": ["registreerima"], "en": ["register"] },
+    { "et": ["räsi"], "en": ["hash"] },
+    { "et": ["rünnak"], "en": ["attack"] },
+    { "et": ["rünnak", "intsident"], "en": ["incident"] },
+    { "et": ["sisselogimine"], "en": ["login"] },
+    { "et": ["sõnum"], "en": ["message"] },
+    { "et": ["šifreeritud"], "en": ["encrypted"] },
+    { "et": ["vestlus"], "en": ["chat"] },
+    { "et": ["õngitsus"], "en": ["phishing"] },
+    { "et": ["öö", "öösel"], "en": ["night"] },
+    { "et": ["žurnaal", "logi"], "en": ["log"] }
+  ]
+}

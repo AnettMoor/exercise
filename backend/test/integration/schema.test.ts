@@ -179,9 +179,11 @@ describe('translate_term', () => {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`INSERT INTO term_translations (term_et, term_en) VALUES
-        ('vahe', 'inter'), ('sisemine', 'internal'), ('rahvusvaheline', 'international'), ('suhtlema', 'interact'),
-        ('intervjuu', 'interview'), ('tõlgendama', 'interpret'), ('katkestama', 'interrupt')`);
+      await client.query(`INSERT INTO glossary_terms (concept, lang, term) VALUES
+        (101, 'et', 'vahe'), (101, 'en', 'inter'), (102, 'et', 'sisemine'), (102, 'en', 'internal'),
+        (103, 'et', 'rahvusvaheline'), (103, 'en', 'international'), (104, 'et', 'suhtlema'), (104, 'en', 'interact'),
+        (105, 'et', 'intervjuu'), (105, 'en', 'interview'), (106, 'et', 'tõlgendama'), (106, 'en', 'interpret'),
+        (107, 'et', 'katkestama'), (107, 'en', 'interrupt')`);
       const { rows } = await client.query<{ term: string }>('SELECT term FROM translate_term($1)', ['inter']);
       assert.equal(rows.length, 5);
       assert.ok(rows.some((r) => r.term === 'vahe'));
