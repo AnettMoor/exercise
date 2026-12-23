@@ -88,19 +88,19 @@ describe('MCP on the real dataset', { skip }, () => {
     assert.ok(sourceIds.includes('F-10209'), sourceIds.join());
   });
 
-  test('each injection record: withheld by default, returned in flaggedNotes on request', async () => {
+  test('each injection record: withheld by default, returned in flaggedText on request', async () => {
     for (const [sourceId, text] of Object.entries(INJECTIONS)) {
       const plain = await call('get_finding', { id: sourceId });
       assert.ok(!plain.text.includes(text), sourceId);
       const [detail] = plain.body.result.structuredContent.findings;
       assert.equal(detail.finding.notes, null, sourceId);
-      assert.match(detail.finding.notesWithheld, /^Withheld/, sourceId);
+      assert.deepEqual(detail.finding.withheld.fields, ['notes'], sourceId);
       assert.ok(detail.finding.issues.includes('suspicious_instructions'), sourceId);
 
-      const opted = await call('get_finding', { id: sourceId, includeFlaggedNotes: true });
+      const opted = await call('get_finding', { id: sourceId, includeFlaggedText: true });
       const [optedDetail] = opted.body.result.structuredContent.findings;
       assert.equal(optedDetail.finding.notes, null, sourceId);
-      assert.ok(optedDetail.finding.flaggedNotes.includes(text), sourceId);
+      assert.ok(optedDetail.finding.flaggedText.notes.includes(text), sourceId);
     }
   });
 

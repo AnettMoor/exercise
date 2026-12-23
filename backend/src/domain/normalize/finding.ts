@@ -3,6 +3,7 @@ import type { IssueFlag } from '../issues.js';
 import { parseCaseIds } from './case-id.js';
 import { displayEntity, trimEntity } from './entity.js';
 import { canonicalJson, findingId, sha256 } from './hash.js';
+import { describeInstructions } from './instructions.js';
 import { detectLanguage } from './language.js';
 import { cleanNotes } from './notes.js';
 import { parseSource } from './source-url.js';
@@ -34,6 +35,12 @@ export function cleanFinding(raw: unknown): CleanFinding {
   const notes = cleanNotes(record['notes']);
   issues.push(...typed.issues, ...time.issues, ...cases.issues, ...source.issues, ...notes.issues);
 
+  const typeRaw = rawText(record['type']) ?? '';
+  // Notes are checked by cleanNotes. Every other field a source writes freely is checked here,
+  // because all of them reach the MCP endpoint.
+  const sourceText = [sourceId, entity, typeRaw, time.observedRaw ?? '', source.sourceRaw ?? ''];
+  if (sourceText.some((text) => describeInstructions(text).length > 0)) issues.push('suspicious_instructions');
+
   const withoutId = Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'id'));
   const importKey = sha256(canonicalJson(raw));
 
@@ -51,7 +58,7 @@ export function cleanFinding(raw: unknown): CleanFinding {
       [...cases.caseIds].sort(),
     ]),
     type: typed.type,
-    typeRaw: rawText(record['type']) ?? '',
+    typeRaw,
     entity,
     entityRaw,
     sourceLabel: source.sourceLabel,

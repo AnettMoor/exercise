@@ -30,7 +30,7 @@ export const ISSUE_TEXT: Record<string, string> = {
   unsafe_source_url: 'Source uses an unsafe scheme (not http or https)',
   missing_notes: 'No notes',
   html_in_notes: 'Notes contain HTML, shown as text',
-  suspicious_instructions: 'Notes contain instructions aimed at an AI assistant',
+  suspicious_instructions: 'Contains instructions aimed at an AI assistant',
   hidden_characters: 'Invisible characters were removed',
   duplicate_source_id: 'Another record has the same source id',
 };
