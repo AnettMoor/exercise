@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defangUrl, defangUrlsInText } from '../../src/domain/normalize/defang.js';
+import { defangSourceUrl, defangUrl, defangUrlsInText } from '../../src/domain/normalize/defang.js';
+// The UI's half of the round trip: what it opens must be what the server defanged.
+import { refangUrl } from '../../../frontend/src/lib/source.js';
 
 test('http(s) URLs lose their scheme and dots', () => {
   assert.equal(defangUrl('https://chat.example/65984'), 'hxxps[://]chat[.]example/65984');
@@ -30,6 +32,39 @@ test('the result never contains a recognisable URL', () => {
     const out = defangUrl(raw);
     assert.doesNotMatch(out, /[a-z]+:\/\//i, raw);
     assert.doesNotMatch(out, /\w\.\w/, raw);
+  }
+});
+
+// The URLs the UI may open, and what the browser makes of them.
+const SOURCE_URLS = [
+  'https://chat.example/65984',
+  'https://chat.example/65984?utm_source=telegram&utm_medium=share',
+  'http://archive.example',
+  'HTTPS://Chat.Example/X',
+  'https://a.example/x[1].php?q=[.]#[://]',
+  'https://a.example/[[]]',
+  'https://chat.example/r?u=https://evil.example/x',
+  'http://archive.example/hxxp/hxxps[://]',
+  'https://user:p.w@chat.example:8080/a.b',
+  'https://[::ffff:1.2.3.4]/',
+];
+
+test('a source URL is defanged so the UI can restore it exactly', () => {
+  assert.equal(defangSourceUrl('https://chat.example/65984'), 'hxxps[://]chat[.]example/65984');
+  assert.equal(defangSourceUrl('https://a.example/x[1].php'), 'hxxps[://]a[.]example/x[[]1][.]php');
+  assert.equal(defangSourceUrl('https://chat.example/r?u=https://evil.example/x'), 'hxxps[://]chat[.]example/r?u=https[://]evil[.]example/x');
+  for (const url of SOURCE_URLS) {
+    const defanged = defangSourceUrl(url);
+    assert.doesNotMatch(defanged, /[a-z]+:\/\//i, url);
+    assert.doesNotMatch(defanged, /\w\.\w/, url);
+    assert.equal(refangUrl(defanged), new URL(url).href, url);
+  }
+});
+
+test('a source that is not an http(s) URL is defanged as before and cannot be opened', () => {
+  for (const value of ['javascript:alert(1)', 'data:text/html,<h1>hi</h1>', 'forum.example/thread/88']) {
+    assert.equal(defangSourceUrl(value), defangUrl(value));
+    assert.equal(refangUrl(defangSourceUrl(value)), null, value);
   }
 });
 

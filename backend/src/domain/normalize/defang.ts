@@ -10,6 +10,22 @@ export function defangUrl(value: string): string {
     .replaceAll('.', '[.]');
 }
 
+// The defanged form of a well-formed http(s) source URL, which the UI turns back into the exact
+// URL to open it (frontend lib/source.ts). It reads like defangUrl, but a literal `[` is written
+// `[[]`, so every `[` in the result starts `[[]`, `[.]` or `[://]` and undoing it is never
+// ambiguous. A URL inside the path or query loses its `://` too.
+export function defangSourceUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return defangUrl(value);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return defangUrl(value);
+  const rest = url.href.slice(url.protocol.length + 2);
+  return `hxxp${url.protocol === 'https:' ? 's' : ''}[://]${rest.replace(/\[|\.|:\/\//g, (token) => `[${token}]`)}`;
+}
+
 // URLs inside free text: anything with a scheme and //, script-capable schemes without one, and
 // www. hosts. Bare domains are left alone: they are what analysts search for, and markdown does
 // not turn them into links.

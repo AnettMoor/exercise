@@ -97,8 +97,14 @@ test('unsafe sources are shown as text with the reason, never as a link, and can
   }
 });
 
-test('an http(s) source gets a button to open it, not a link', () => {
-  const html = renderToString(createElement(Detail, { data: { finding: TRAPS[0]!, raw: {}, copies: [], related: [] } }));
+test('an http(s) source as the API sends it gets a button to open it, not a link', () => {
+  const defanged = { ...TRAPS[0]!, sourceUrl: 'hxxps[://]chat[.]example/1' };
+  const html = renderToString(createElement(Detail, { data: { finding: defanged, raw: {}, copies: [], related: [] } }));
   assert.match(html, /<button type="button" class="small">Open source<\/button>/);
   assert.doesNotMatch(html, /href="https?:/);
+});
+
+test('a source the API did not defang cannot be opened', () => {
+  const html = renderToString(createElement(Detail, { data: { finding: TRAPS[0]!, raw: {}, copies: [], related: [] } }));
+  assert.doesNotMatch(html, /Open source/);
 });

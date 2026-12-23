@@ -3,7 +3,7 @@
 import type { CaseDto, FindingDto, SearchHitDto } from '@findings/types';
 import type { CaseSummary, SearchHit } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
-import { defangUrl } from '../../domain/normalize/defang.js';
+import { defangSourceUrl, defangUrl } from '../../domain/normalize/defang.js';
 
 // 2026-09-10T11:11:30Z; milliseconds only when the source had them.
 export function zulu(date: Date): string {
@@ -21,7 +21,8 @@ export function toFindingDto(finding: Finding): FindingDto {
     entity: finding.entity,
     caseIds: finding.caseIds,
     sourceLabel: finding.sourceLabel,
-    sourceUrl: defang(finding.sourceUrl),
+    // The one form the UI turns back into a URL, so it must undo exactly.
+    sourceUrl: finding.sourceUrl === null ? null : defangSourceUrl(finding.sourceUrl),
     sourceRaw: defang(finding.sourceRaw),
     observedAt: finding.observedAt ? zulu(finding.observedAt) : null,
     observedRaw: finding.observedRaw,

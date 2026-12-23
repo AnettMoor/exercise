@@ -14,6 +14,7 @@ import { PostgresFindingRepository } from '../../src/infrastructure/postgres/fin
 import { pingDatabase } from '../../src/infrastructure/postgres/pool.js';
 import { createApp } from '../../src/interfaces/http/app.js';
 import { createMigratedDatabase, type TestDatabase } from './test-database.js';
+import { refangUrl } from '../../../frontend/src/lib/source.js';
 
 const logger = pino({ level: 'silent' });
 // A scheme that is not defanged.
@@ -121,16 +122,25 @@ describe('REST API on the real dataset', { skip }, () => {
   // Notes are left out: one contains <a href="javascript:...">, which is text the UI never renders as HTML.
   test('no source URL leaves the API live: every search result and every detail', async () => {
     const ids: string[] = [];
+    const { rows } = await db.pool.query<{ id: string; source_url: string }>('SELECT id, source_url FROM findings WHERE source_url IS NOT NULL');
+    const stored = new Map(rows.map((row) => [row.id, row.source_url]));
+    let openable = 0;
     for (let offset = 0; ; offset += 100) {
       const res = await request(app).get(`/api/findings?limit=100&offset=${offset}`).expect(200);
       const body = res.body as SearchResponse;
       for (const { finding } of body.items) {
         for (const url of [finding.sourceUrl, finding.sourceRaw]) if (url) assert.doesNotMatch(url, LIVE_URL, finding.sourceId);
+        const original = stored.get(finding.id);
+        if (original) {
+          assert.equal(refangUrl(finding.sourceUrl ?? ''), new URL(original).href, finding.sourceId);
+          openable += 1;
+        }
       }
       ids.push(...body.items.map((h) => h.finding.id));
       if (body.items.length < 100) break;
     }
     assert.equal(ids.length, 1032);
+    assert.equal(openable, 1028, 'every well-formed http(s) source can be opened, as the URL it was');
 
     for (const id of ids) {
       const res = await request(app).get(`/api/findings/${id}`).expect(200);
