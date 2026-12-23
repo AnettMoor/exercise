@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { DEFAULT_LIMIT, MAX_LIMIT, type SearchRequest } from '../../application/search-findings.js';
 import { FINDING_TYPES } from '../../domain/finding.js';
 import { ISSUE_FLAGS } from '../../domain/issues.js';
+import { queryProblem } from '../../domain/search/query.js';
 
 export const MAX_OFFSET = 10_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +31,16 @@ export const instant = (endOfDay: boolean) =>
     return endOfDay ? new Date(midnight.getTime() + DAY_MS) : midnight;
   });
 
+// Over the limits is an error, never a silently shortened search. The raw length cap only keeps
+// oversized input away from the parser; spaces and hidden characters don't count towards the limit.
+export const queryText = z
+  .string()
+  .max(1000)
+  .superRefine((value, ctx) => {
+    const problem = queryProblem(value);
+    if (problem) ctx.addIssue({ code: 'custom', message: `query too long: ${problem}` });
+  });
+
 // `none` asks for findings without a case.
 export const caseFilter = z
   .union([z.literal('none'), z.string().regex(/^C-[0-9]+$/, 'expected a case id like C-101, or none')])
@@ -37,7 +48,7 @@ export const caseFilter = z
 
 export const searchParams = z
   .strictObject({
-    q: z.string().max(1000).optional(),
+    q: queryText.optional(),
     type: typeList.optional(),
     case: caseFilter.optional(),
     source: z.string().trim().min(1).max(253).optional(),

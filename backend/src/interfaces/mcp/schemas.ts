@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import { FINDING_TYPES } from '../../domain/finding.js';
 import { ISSUE_FLAGS } from '../../domain/issues.js';
-import { MAX_OFFSET, caseFilter, instant } from '../http/params.js';
+import { MAX_PHRASES, MAX_QUERY_LENGTH, MAX_WORDS } from '../../domain/search/query.js';
+import { MAX_OFFSET, caseFilter, instant, queryText } from '../http/params.js';
 
 export const MCP_DEFAULT_LIMIT = 10;
 export const MCP_MAX_LIMIT = 50;
@@ -13,11 +14,12 @@ export const SOURCE_TEXT_FIELDS = ['sourceId', 'entity', 'typeRaw', 'observedRaw
 export type SourceTextField = (typeof SOURCE_TEXT_FIELDS)[number];
 
 export const searchArgs = z.strictObject({
-  query: z
-    .string()
-    .max(1000)
+  query: queryText
     .default('')
-    .describe('Free text in Estonian or English: an entity or a piece of one, words from the notes, a source id (F-10578) or a case id (C-104). Empty lists newest first.'),
+    .describe(
+      'Free text in Estonian or English: an entity or a piece of one, words from the notes, a source id (F-10578) or a case id (C-104). Empty lists newest first. ' +
+        `Every word must match. At most ${MAX_QUERY_LENGTH} characters, ${MAX_WORDS} different words and ${MAX_PHRASES} "quoted phrases".`,
+    ),
   type: z.array(z.enum(FINDING_TYPES)).min(1).max(FINDING_TYPES.length).optional().describe('Only these entity types.'),
   case: caseFilter.optional().describe('Only this case (C-101), or `none` for findings without a case.'),
   source: z.string().trim().min(1).max(253).optional().describe('Only this source host, e.g. chat.example.'),

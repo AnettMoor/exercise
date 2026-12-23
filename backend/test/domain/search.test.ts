@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rawDifferences } from '../../src/domain/search/differences.js';
 import { mergeRanges, rangesFromMarkers, substringRanges } from '../../src/domain/search/highlight.js';
-import { MAX_QUERY_LENGTH, parseQuery } from '../../src/domain/search/query.js';
+import { MAX_QUERY_LENGTH, parseQuery, queryProblem } from '../../src/domain/search/query.js';
 
 test('a query is split into safe words, the whole text is kept for substring matching', () => {
   assert.deepEqual(parseQuery('  phishing   kit '), { text: 'phishing kit', words: ['phishing', 'kit'], phrases: [] });
@@ -28,6 +28,15 @@ test('repeated words are dropped, case-insensitively', () => {
 test('hidden characters are removed and the length is capped', () => {
   assert.equal(parseQuery('ser​ver\u0002').text, 'server');
   assert.equal(parseQuery('a'.repeat(1000)).text.length, MAX_QUERY_LENGTH);
+});
+
+test('a query over the limits is named, not shortened', () => {
+  assert.equal(queryProblem('a'.repeat(MAX_QUERY_LENGTH)), null);
+  assert.equal(queryProblem(`${'a'.repeat(MAX_QUERY_LENGTH)}   `), null, 'spaces around it do not count');
+  assert.match(queryProblem('a'.repeat(MAX_QUERY_LENGTH + 1)) ?? '', /characters/);
+  assert.equal(queryProblem('w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 W10'), null, 'repeated words count once');
+  assert.match(queryProblem('w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11') ?? '', /words/);
+  assert.match(queryProblem('"a" "b" "c" "d"') ?? '', /phrases/);
 });
 
 test('an empty or missing query is empty', () => {

@@ -174,6 +174,8 @@ test('invalid arguments are a tool error the agent can read, and the repository 
     { includeFlaggedText: true },
     { q: 'phishing' },
     { query: 'x'.repeat(1001) },
+    { query: 'x'.repeat(201) },
+    { query: 'w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11' },
   ];
   for (const args of bad) {
     const { repository, app } = setup();

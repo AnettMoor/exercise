@@ -67,6 +67,8 @@ test('invalid parameters give 400 with details, and the repository is not called
     'sort=score',
     'q=a&q=b',
     `q=${'x'.repeat(1001)}`,
+    `q=${'x'.repeat(201)}`,
+    'q=w1+w2+w3+w4+w5+w6+w7+w8+w9+w10+w11',
   ];
   for (const query of bad) {
     const { repository, app } = setup();
