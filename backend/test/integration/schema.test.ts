@@ -174,4 +174,27 @@ describe('translate_term', () => {
   test('unknown words give no translation', async () => {
     assert.deepEqual(await translate('beaconing'), []);
   });
+
+  test('a word gets at most 5 translations, the equal stem among them', async () => {
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`INSERT INTO term_translations (term_et, term_en) VALUES
+        ('vahe', 'inter'), ('sisemine', 'internal'), ('rahvusvaheline', 'international'), ('suhtlema', 'interact'),
+        ('intervjuu', 'interview'), ('tõlgendama', 'interpret'), ('katkestama', 'interrupt')`);
+      const { rows } = await client.query<{ term: string }>('SELECT term FROM translate_term($1)', ['inter']);
+      assert.equal(rows.length, 5);
+      assert.ok(rows.some((r) => r.term === 'vahe'));
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
+  test('only translations of 4 or more characters are matched as a prefix', async () => {
+    const { rows } = await db.pool.query<{ q: string }>("SELECT search_word_query('žurnaal', false)::text AS q");
+    assert.equal(rows[0]?.q, "'zurnaa':* | 'zurnaal':* | 'log'"); // log:* would also find login
+    const phishing = await db.pool.query<{ q: string }>("SELECT search_word_query('phishing', false)::text AS q");
+    assert.match(phishing.rows[0]?.q ?? '', /'ongitsu':\*/);
+  });
 });
