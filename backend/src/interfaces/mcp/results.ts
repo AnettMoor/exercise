@@ -1,10 +1,12 @@
 // Maps use case results to MCP tool results. On top of the REST mapping (defanged URLs, UTC
-// times), any field a source wrote that addresses an AI reader is withheld unless the agent asks
-// for it, and then comes back in its own field (PLAN Q8).
+// times), URLs inside entities and notes are defanged too, so an agent can't render them as
+// links or images. Any field a source wrote that addresses an AI reader is withheld unless the
+// agent asks for it, and then comes back in its own field (PLAN Q8).
 import type { CaseList } from '../../application/list-cases.js';
 import type { FindingDetail } from '../../application/get-finding.js';
 import type { SearchPage } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
+import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';
 import { toCaseDto, toFindingDto } from '../http/dto.js';
 import type { McpFinding, SourceTextField } from './schemas.js';
@@ -45,7 +47,12 @@ const PLACEHOLDER: Record<SourceTextField, string | null> = {
 };
 
 export function toMcpFinding(finding: Finding, includeFlaggedText: boolean): McpFinding {
-  const dto: McpFinding = { ...toFindingDto(finding), issues: finding.issues };
+  const dto: McpFinding = {
+    ...toFindingDto(finding),
+    entity: defangUrlsInText(finding.entity).text,
+    notes: finding.notes === null ? null : defangUrlsInText(finding.notes).text,
+    issues: finding.issues,
+  };
   const texts = sourceText(finding);
 
   const flagged = new Map<SourceTextField, string>();
@@ -89,8 +96,11 @@ export function toSearchResult(page: SearchPage, limit: number, offset: number, 
         score: hit.score,
         matchedBy: hit.matchedBy,
         highlights: {
-          entity: withheld.includes('entity') ? [] : hit.highlights.entity,
-          notes: withheld.includes('notes') ? [] : hit.highlights.notes,
+          entity: withheld.includes('entity') ? [] : hit.highlights.entity.map(defangUrlsInText(hit.finding.entity).mapRange),
+          notes:
+            withheld.includes('notes') || hit.finding.notes === null
+              ? []
+              : hit.highlights.notes.map(defangUrlsInText(hit.finding.notes).mapRange),
         },
         groupSize: hit.groupSize,
       };
