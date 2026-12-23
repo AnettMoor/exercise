@@ -16,6 +16,13 @@ const envSchema = z.object({
     .transform((value) => value.split(',').map((part) => part.trim()).filter(Boolean))
     .pipe(z.array(z.url({ protocol: /^https?$/ }).refine((url) => new URL(url).origin === url, 'expected an origin like http://127.0.0.1:3000')))
     .optional(),
+  // Host names the app answers to, comma separated, without ports. Any other Host header is
+  // refused, which stops DNS rebinding: a website pointing its own name at 127.0.0.1.
+  ALLOWED_HOSTS: z
+    .string()
+    .transform((value) => value.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)$/, 'expected a host name without scheme or port, like localhost')).min(1))
+    .optional(),
 });
 
 export interface Config {
@@ -27,6 +34,7 @@ export interface Config {
   dataPath: string;
   glossaryPath: string;
   allowedOrigins: string[];
+  allowedHosts: string[];
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -34,7 +42,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }
-  const { DATABASE_URL, HOST, PORT, LOG_LEVEL, MIGRATIONS_DIR, DATA_PATH, GLOSSARY_PATH, ALLOWED_ORIGINS } = result.data;
+  const { DATABASE_URL, HOST, PORT, LOG_LEVEL, MIGRATIONS_DIR, DATA_PATH, GLOSSARY_PATH, ALLOWED_ORIGINS, ALLOWED_HOSTS } =
+    result.data;
   return {
     databaseUrl: DATABASE_URL,
     host: HOST,
@@ -44,5 +53,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataPath: path.resolve(DATA_PATH),
     glossaryPath: path.resolve(GLOSSARY_PATH),
     allowedOrigins: ALLOWED_ORIGINS ?? [`http://${HOST}:${PORT}`, `http://localhost:${PORT}`],
+    allowedHosts: ALLOWED_HOSTS ?? ['127.0.0.1', 'localhost', '[::1]'],
   };
 }

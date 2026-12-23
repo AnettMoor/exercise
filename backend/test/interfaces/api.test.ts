@@ -9,7 +9,7 @@ const logger = pino({ level: 'silent' });
 
 function setup() {
   const repository = new FakeRepository();
-  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [] });
+  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [], allowedHosts: ['127.0.0.1'] });
   return { repository, app };
 }
 

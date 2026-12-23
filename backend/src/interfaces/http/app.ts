@@ -13,10 +13,22 @@ export interface AppDeps {
   checkDatabase: () => Promise<boolean>;
   repository: FindingRepository;
   allowedOrigins: string[]; // browser origins that may call /mcp
+  allowedHosts: string[]; // host names the app answers to, without ports
 }
 
-export function createApp({ logger, checkDatabase, repository, allowedOrigins }: AppDeps): express.Express {
+export function createApp({ logger, checkDatabase, repository, allowedOrigins, allowedHosts }: AppDeps): express.Express {
   const app = express();
+
+  // DNS rebinding: a website can point its own name at 127.0.0.1 and then read the API as if it
+  // were same-origin. Its requests still carry its own name in Host, so only known names pass.
+  app.use((req, res, next) => {
+    if (allowedHosts.includes(req.hostname?.toLowerCase() ?? '')) {
+      next();
+      return;
+    }
+    const body: ErrorResponse = { error: { code: 'forbidden', message: 'unknown host' } };
+    res.status(403).json(body);
+  });
 
   app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
   app.use(pinoHttp({ logger }));

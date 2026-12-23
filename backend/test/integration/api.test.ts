@@ -23,7 +23,7 @@ async function setup(source: FindingSource): Promise<{ db: TestDatabase; app: Ex
   const db = await createMigratedDatabase();
   const repository = new PostgresFindingRepository(db.pool);
   await importFindings({ source, repository });
-  return { db, app: createApp({ logger, checkDatabase: () => pingDatabase(db.pool), repository, allowedOrigins: [] }) };
+  return { db, app: createApp({ logger, checkDatabase: () => pingDatabase(db.pool), repository, allowedOrigins: [], allowedHosts: ['127.0.0.1'] }) };
 }
 
 describe('REST API on fixture data', () => {

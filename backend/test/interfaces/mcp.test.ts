@@ -13,7 +13,7 @@ const ORIGIN = 'http://127.0.0.1:3000';
 
 function setup() {
   const repository = new FakeRepository();
-  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [ORIGIN] });
+  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [ORIGIN], allowedHosts: ['127.0.0.1'] });
   return { repository, app };
 }
 

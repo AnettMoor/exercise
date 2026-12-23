@@ -80,7 +80,7 @@ export interface TypesResponse {
 
 export interface ErrorResponse {
   error: {
-    code: 'bad_request' | 'not_found' | 'internal';
+    code: 'bad_request' | 'forbidden' | 'not_found' | 'internal';
     message: string;
     details?: { path: string; message: string }[];
   };

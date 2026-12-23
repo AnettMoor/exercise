@@ -15,6 +15,7 @@ const app = createApp({
   checkDatabase: () => pingDatabase(pool),
   repository,
   allowedOrigins: config.allowedOrigins,
+  allowedHosts: config.allowedHosts,
 });
 
 const server = app.listen(config.port, config.host, (error) => {
