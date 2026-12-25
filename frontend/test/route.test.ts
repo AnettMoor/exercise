@@ -48,3 +48,7 @@ test('the API request maps the page to an offset and trims the query', () => {
   assert.equal(params.get('limit'), '20');
   assert.equal(new URLSearchParams(searchPath({ ...EMPTY_SEARCH, q: '   ' }).split('?')[1]).has('q'), false);
 });
+
+test('finding links by source id', () => {
+  assert.deepEqual(parseHash('#/f/F-10578'), { name: 'finding', id: 'F-10578' });
+});

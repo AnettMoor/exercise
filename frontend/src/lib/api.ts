@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { ErrorResponse } from '@findings/types';
+import type { AmbiguousIdResponse, ErrorResponse, FindingDto } from '@findings/types';
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly body: unknown; // the parsed response, for errors that carry more than a message
+  constructor(status: number, message: string, body: unknown = null) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -16,9 +18,16 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
     const error = (body as ErrorResponse | null)?.error;
     // Validation details say what to change, e.g. "query too long: at most 10 different words".
     const message = error?.details?.length ? error.details.map((detail) => detail.message).join('; ') : (error?.message ?? `request failed (${res.status})`);
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, body);
   }
   return body as T;
+}
+
+// The findings to pick from when a finding link used a source id that several findings share.
+export function ambiguousChoices(error: Error | undefined): FindingDto[] | null {
+  if (!(error instanceof ApiError) || error.status !== 300) return null;
+  const body = error.body as AmbiguousIdResponse | null;
+  return body?.error?.code === 'ambiguous_id' && Array.isArray(body.choices) ? body.choices : null;
 }
 
 interface Loaded<T> {

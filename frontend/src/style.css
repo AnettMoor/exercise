@@ -317,12 +317,14 @@ mark {
   border-left: 3px solid var(--line);
 }
 
+.choices,
 .copies,
 .related,
 .issues {
   padding-left: 1.2rem;
 }
 
+.choices li,
 .copies li,
 .related li,
 .issues li {
