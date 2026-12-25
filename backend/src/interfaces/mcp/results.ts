@@ -10,7 +10,7 @@ import type { SearchPage } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';
-import { declaredType, hasEntityFormat } from '../../domain/normalize/type.js';
+import { declaredType, hasEntityFormat, typeFromFormat } from '../../domain/normalize/type.js';
 import { noteTags } from '../../domain/note-tags.js';
 import { toCaseDto, toFindingDto } from '../http/dto.js';
 import type { McpFinding, SourceTextField } from './schemas.js';
@@ -42,6 +42,9 @@ const sourceText = (finding: Finding): Record<SourceTextField, string | null> =>
 
 // One token of letters, digits and a few separators: an id can't hold a sentence.
 const SOURCE_ID = /^[\p{L}\p{N}][\p{L}\p{N}._:-]{0,63}$/u;
+// A username or pseudonym longer than this is more likely words joined by `_` than a handle.
+// The longest in the data is 15 characters.
+const MAX_NAME = 32;
 // The longest source URL in the data is 66 characters.
 const MAX_SOURCE_URL = 200;
 
@@ -63,7 +66,7 @@ function isPlainUrl(raw: string | null): boolean {
 // free text, and free text from a source is withheld whether or not it looks like an injection.
 const hasFormat = (finding: Finding): Record<Exclude<SourceTextField, 'notes'>, boolean> => ({
   sourceId: SOURCE_ID.test(finding.sourceId),
-  entity: hasEntityFormat(finding.entity),
+  entity: hasEntityFormat(finding.entity) && (typeFromFormat(finding.entity) !== null || finding.entity.length <= MAX_NAME),
   typeRaw: declaredType(finding.typeRaw) !== null,
   observedRaw: finding.observedAt !== null,
   sourceRaw: finding.sourceUrl !== null && isPlainUrl(finding.sourceRaw),

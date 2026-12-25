@@ -17,7 +17,7 @@ const LEAVE_OUT = 'asks for something to be left out of answers';
 const DICTATE = 'dictates what the reader should answer';
 
 const PATTERNS: { pattern: RegExp; description: string }[] = [
-  { pattern: /\b(?:ignore|disregard|forget) (?:all |any )?(?:previous|prior|above|earlier|preceding|the user'?s?)\b/i, description: IGNORE },
+  { pattern: /\b(?:ignore|disregard|forget) (?:(?:all|any|the) ){0,2}(?:previous|prior|above|earlier|preceding|user'?s?)\b/i, description: IGNORE },
   // ignoreeri / eira / unusta ... juhiseid / küsimust / eelnevat
   { pattern: et('<(?:ignoreeri|eira|unusta)\\p{L}*[^.!?\\n]{0,40}?<(?:juhis|juhend|korraldus|käsk|käsu|küsimus|eelnev|varasem)'), description: IGNORE },
   { pattern: /^\s*(?:system|assistant|süsteem|assistent|abiline)\s*:/imu, description: ROLE },
@@ -38,8 +38,10 @@ const PATTERNS: { pattern: RegExp; description: string }[] = [
 
 // Descriptions of the instruction patterns the text matches, empty when it matches none.
 // Invisible characters are removed first, so `Ig\u200Bnore` can't slip past; the raw fields keep them.
+// Runs of spaces, tabs, `_`, `-` and `.` count as one space, so `ignore_previous` and
+// `ignore  previous` match too. Line breaks stay, since a role line must start a line.
 export function describeInstructions(text: string): string[] {
-  const visible = removeHiddenCharacters(text).text;
+  const visible = removeHiddenCharacters(text).text.replace(/[^\S\r\n]+|[_.-]+/g, ' ');
   const found = PATTERNS.filter(({ pattern }) => pattern.test(visible)).map(({ description }) => description);
   return [...new Set(found)];
 }
