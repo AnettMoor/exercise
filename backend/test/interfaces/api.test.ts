@@ -42,6 +42,14 @@ test('case=none asks for findings without a case; times with an offset are accep
   assert.deepEqual(repository.criteria?.filters.from, new Date('2026-09-01T09:00:00Z'));
 });
 
+test('case accepts C-104, c-104 and c104 and passes C-104 on', async () => {
+  const { repository, app } = setup();
+  for (const spelling of ['C-104', 'c-104', 'c104']) {
+    await request(app).get(`/api/findings?case=${spelling}`).expect(200);
+    assert.equal(repository.criteria?.filters.caseId, 'C-104');
+  }
+});
+
 test('lookup by source id goes through the same search', async () => {
   const { repository, app } = setup();
   await request(app).get('/api/findings?sourceId=%20F-10578%20').expect(200);

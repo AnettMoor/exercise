@@ -78,3 +78,7 @@ Machine translation was ruled out because it needs either an external service or
 
 ## HTML entities in notes
 Notes are not decoded. They are kept exactly as given and always shown as plain text.
+## Search filters
+The REST API, the MCP tools and the web UI read a case id the same way: `C-104`, `c-104` and `c104` all mean case `C-104`, in the search box and in the case filter. The web UI keeps its search in the URL hash with the same parameter names as the REST API (`q`, `type`, `case`, `hasIssues`, `from`, `to`, `view`, `sort`), plus a page number.
+
+The MCP `search_findings` tool has fewer filters than the REST API on purpose. It has no sort, because agents want the best match first, no issue filters, and no source id filter, because `get_finding` takes a source id directly. Fewer options leave an agent fewer ways to go wrong.

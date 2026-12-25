@@ -1,5 +1,5 @@
 // The app's state lives in the URL hash, so a search can be shared and the back button works.
-//   #/?q=phishing&type=ip,email&view=unique&page=2   search
+//   #/?q=phishing&type=ip,email&view=unique&page=2   search, filters named as in the API
 //   #/f/<finding id>                                   one finding
 import type { FindingType, SearchSort, SearchView } from '@findings/types';
 import { keysOf, SORT_LABELS, TYPE_LABELS, VIEW_LABELS } from './format';
@@ -15,7 +15,7 @@ export interface SearchState {
   q: string;
   types: FindingType[];
   caseId: string; // '' any, 'none' without a case, or C-123
-  issues: IssueFilter;
+  hasIssues: IssueFilter;
   from: string; // YYYY-MM-DD, UTC
   to: string;
   view: SearchView;
@@ -29,7 +29,7 @@ export const EMPTY_SEARCH: SearchState = {
   q: '',
   types: [],
   caseId: '',
-  issues: '',
+  hasIssues: '',
   from: '',
   to: '',
   view: 'all',
@@ -38,7 +38,14 @@ export const EMPTY_SEARCH: SearchState = {
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const CASE = /^(none|C-\d+)$/;
+
+// none, or a case id in a spelling the backend accepts (C-104, c-104, c104), written as C-104.
+// Same rule as parseCaseId in backend/src/domain/normalize/case-id.ts.
+function caseParam(value: string | null): string {
+  if (value === 'none') return value;
+  const digits = /^[cC]-?(\d+)$/.exec(value ?? '')?.[1];
+  return digits === undefined ? '' : `C-${digits}`;
+}
 
 // Anything that doesn't fit is dropped, so a hand-edited or old link still opens.
 export function parseHash(hash: string): Route {
@@ -56,8 +63,9 @@ export function parseHash(hash: string): Route {
     search: {
       q: params.get('q') ?? '',
       types: (params.get('type') ?? '').split(',').flatMap((t) => pick(t, FINDING_TYPES) ?? []),
-      caseId: CASE.test(params.get('case') ?? '') ? params.get('case')! : '',
-      issues: pick(params.get('issues'), ['true', 'false'] as const) ?? '',
+      caseId: caseParam(params.get('case')),
+      // `issues` is the old name, still read so links shared before the rename keep working.
+      hasIssues: pick(params.get('hasIssues') ?? params.get('issues'), ['true', 'false'] as const) ?? '',
       from: DATE.test(params.get('from') ?? '') ? params.get('from')! : '',
       to: DATE.test(params.get('to') ?? '') ? params.get('to')! : '',
       view: pick(params.get('view'), VIEWS) ?? 'all',
@@ -67,16 +75,23 @@ export function parseHash(hash: string): Route {
   };
 }
 
-export function searchHash(state: SearchState): string {
+// The query and filters as the API names them. The hash and the API request differ only in the
+// page: a page number in the hash, limit and offset for the API.
+function filterParams(state: SearchState, q: string): URLSearchParams {
   const params = new URLSearchParams();
-  if (state.q) params.set('q', state.q);
+  if (q) params.set('q', q);
   if (state.types.length) params.set('type', state.types.join(','));
   if (state.caseId) params.set('case', state.caseId);
-  if (state.issues) params.set('issues', state.issues);
+  if (state.hasIssues) params.set('hasIssues', state.hasIssues);
   if (state.from) params.set('from', state.from);
   if (state.to) params.set('to', state.to);
   if (state.view !== 'all') params.set('view', state.view);
   if (state.sort) params.set('sort', state.sort);
+  return params;
+}
+
+export function searchHash(state: SearchState): string {
+  const params = filterParams(state, state.q);
   if (state.page > 1) params.set('page', String(state.page));
   const query = params.toString();
   return query ? `#/?${query}` : '#/';
@@ -88,15 +103,7 @@ export function findingHash(id: string): string {
 
 // The API request for a search state.
 export function searchPath(state: SearchState): string {
-  const params = new URLSearchParams();
-  if (state.q.trim()) params.set('q', state.q.trim());
-  if (state.types.length) params.set('type', state.types.join(','));
-  if (state.caseId) params.set('case', state.caseId);
-  if (state.issues) params.set('hasIssues', state.issues);
-  if (state.from) params.set('from', state.from);
-  if (state.to) params.set('to', state.to);
-  if (state.view !== 'all') params.set('view', state.view);
-  if (state.sort) params.set('sort', state.sort);
+  const params = filterParams(state, state.q.trim());
   params.set('limit', String(PAGE_SIZE));
   params.set('offset', String((state.page - 1) * PAGE_SIZE));
   return `/api/findings?${params}`;

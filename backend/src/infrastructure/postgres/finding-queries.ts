@@ -80,7 +80,8 @@ class Params {
 }
 
 // The parts of the query the database derives from its text: the normalized form (same
-// f_unaccent as the stored columns, issue 63), a case id written as C-104, c-104 or c104, and
+// f_unaccent as the stored columns, issue 63), a case id written as C-104, c-104 or c104 (the
+// spellings parseCaseId in domain/normalize/case-id.ts accepts), and
 // the full-text queries with their translations. They are computed in a statement of their own
 // and passed to the search as plain values. Written inline, search_tsquery() runs again for
 // every row Postgres rechecks, translation lookup included, which on a large table is over

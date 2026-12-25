@@ -144,6 +144,13 @@ test('search_findings passes its arguments to the search use case', async () => 
   assert.deepEqual([repository.criteria?.limit, repository.criteria?.offset], [50, 20]);
 });
 
+test('search_findings accepts a case id in any spelling and passes C-104 on', async () => {
+  const { repository, app } = setup();
+  const res = await call(app, 'search_findings', { case: 'c104' });
+  assert.equal(res.body.result.isError, undefined);
+  assert.equal(repository.criteria?.filters.caseId, 'C-104');
+});
+
 test('search_findings returns structured content that fits its output schema, plus the same JSON as text', async () => {
   const { repository, app } = setup();
   repository.page = searchPage([sampleFinding({ notes: 'Seen in phishing kit config for onyx-quill.test.' })]);

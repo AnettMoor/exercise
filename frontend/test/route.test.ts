@@ -6,7 +6,7 @@ const full: SearchState = {
   q: 'phishing "leaked chat" & 100%',
   types: ['ip', 'username'],
   caseId: 'C-101',
-  issues: 'true',
+  hasIssues: 'true',
   from: '2026-09-01',
   to: '2026-09-30',
   view: 'unique',
@@ -35,6 +35,21 @@ test('values that do not fit are dropped, not passed on', () => {
     search: SearchState;
   };
   assert.deepEqual(search, { ...EMPTY_SEARCH, types: ['ip'] });
+});
+
+test('the hash names the issues filter as the API does, and still reads the old name', () => {
+  assert.match(searchHash(full), /[?&]hasIssues=true(&|$)/);
+  assert.doesNotMatch(searchHash(full), /[?&]issues=/);
+  const old = parseHash('#/?issues=false') as { search: SearchState };
+  assert.equal(old.search.hasIssues, 'false');
+});
+
+test('a case id in any spelling the backend accepts is read as C-104', () => {
+  for (const spelling of ['C-104', 'c-104', 'c104', 'C104']) {
+    const { search } = parseHash(`#/?case=${spelling}`) as { search: SearchState };
+    assert.equal(search.caseId, 'C-104');
+  }
+  assert.equal((parseHash('#/?case=none') as { search: SearchState }).search.caseId, 'none');
 });
 
 test('the API request maps the page to an offset and trims the query', () => {

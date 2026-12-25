@@ -63,7 +63,7 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
 
       <fieldset>
         <legend>Data issues</legend>
-        <select aria-label="Data issues" value={state.issues} onChange={(e) => onChange({ issues: e.target.value as SearchState['issues'] })}>
+        <select aria-label="Data issues" value={state.hasIssues} onChange={(e) => onChange({ hasIssues: e.target.value as SearchState['hasIssues'] })}>
           <option value="">Any</option>
           <option value="true">Only with issues</option>
           <option value="false">Only without issues</option>

@@ -1,6 +1,7 @@
 // Input validation used by both REST query parameters and MCP tool arguments.
 import express from 'express';
 import { z } from 'zod';
+import { CASE_ID, parseCaseId } from '../../domain/normalize/case-id.js';
 import { queryProblem } from '../../domain/search/query.js';
 
 export const MAX_OFFSET = 10_000;
@@ -25,10 +26,11 @@ export const queryText = z
     if (problem) ctx.addIssue({ code: 'custom', message: `query too long: ${problem}` });
   });
 
-// `none` asks for findings without a case.
+// `none` asks for findings without a case. A case id may be written C-104, c-104 or c104.
 export const caseFilter = z
-  .union([z.literal('none'), z.string().regex(/^C-[0-9]+$/, 'expected a case id like C-101, or none')])
-  .transform((value) => (value === 'none' ? null : value));
+  .union([z.literal('none'), z.string().trim().regex(CASE_ID, 'expected a case id like C-101, or none')])
+  // The regex has already matched, so parseCaseId can't return null here.
+  .transform((value) => (value === 'none' ? null : parseCaseId(value)!));
 
 // A source host such as chat.example. 253 is the longest a host name can be.
 export const sourceHost = z.string().trim().min(1).max(253);

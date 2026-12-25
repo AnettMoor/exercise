@@ -15,6 +15,8 @@ export const MCP_MAX_LIMIT = 50;
 export const SOURCE_TEXT_FIELDS = ['sourceId', 'entity', 'typeRaw', 'observedRaw', 'sourceRaw', 'notes'] as const;
 export type SourceTextField = (typeof SOURCE_TEXT_FIELDS)[number];
 
+// Fewer filters than REST on purpose: no sort (agents want the best match first), no issue filters
+// and no sourceId filter (get_finding takes a source id). Fewer options, fewer ways to misuse it.
 export const searchArgs = fromBeforeTo(z.strictObject({
   query: queryText
     .default('')
@@ -23,7 +25,7 @@ export const searchArgs = fromBeforeTo(z.strictObject({
         `Every word must match. At most ${MAX_QUERY_LENGTH} characters, ${MAX_WORDS} different words and ${MAX_PHRASES} "quoted phrases".`,
     ),
   type: z.array(z.enum(FINDING_TYPES)).min(1).max(FINDING_TYPES.length).optional().describe('Only these entity types.'),
-  case: caseFilter.optional().describe('Only this case (C-101), or `none` for findings without a case.'),
+  case: caseFilter.optional().describe('Only this case (C-101, c-101 or c101), or `none` for findings without a case.'),
   source: sourceHost.optional().describe('Only this source host, e.g. chat.example.'),
   from: instant(false).optional().describe('Observed at or after: a date (UTC day) or a time with an offset.'),
   to: instant(true).optional().describe('Observed before: a date includes that whole UTC day.'),
