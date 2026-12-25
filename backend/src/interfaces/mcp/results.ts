@@ -72,7 +72,7 @@ const hasFormat = (finding: Finding): Record<Exclude<SourceTextField, 'notes'>, 
   sourceRaw: finding.sourceUrl !== null && isPlainUrl(finding.sourceRaw),
 });
 
-export function toMcpFinding(finding: Finding): McpFinding {
+function toMcpFinding(finding: Finding): McpFinding {
   const fields: SourceTextField[] = [];
   const reasons = new Set<string>();
   for (const [field, text] of Object.entries(sourceText(finding)) as [SourceTextField, string | null][]) {

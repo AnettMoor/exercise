@@ -9,7 +9,7 @@ import type {
 } from '../../application/ports.js';
 import type { Finding, FindingType, Language, Range, TypeCounts } from '../../domain/finding.js';
 import type { IssueFlag } from '../../domain/issues.js';
-import { mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
+import { MARK_END, MARK_START, mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
 import type { ParsedQuery } from '../../domain/search/query.js';
 
 // Thresholds chosen on the dataset: real misspellings score 0.53-0.82 against entities and
@@ -125,7 +125,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
     [query.text, query.words, query.phrases],
   );
   const row = rows[0];
-  if (!row) throw new Error('query preparation returned no row');
+  if (!row) throw new Error('Query preparation returned no row');
   return {
     qn: row.qn,
     qnLength: row.qn_length,
@@ -300,7 +300,7 @@ const ORDER: Record<SearchCriteria['sort'], string> = {
   oldest: 'observed_at ASC NULLS LAST, id',
 };
 
-const HEADLINE_OPTIONS = `'HighlightAll=true, StartSel=' || chr(2) || ', StopSel=' || chr(3)`;
+const HEADLINE_OPTIONS = `'HighlightAll=true, StartSel=' || chr(${MARK_START.charCodeAt(0)}) || ', StopSel=' || chr(${MARK_END.charCodeAt(0)})`;
 
 interface SearchRow extends FindingRow {
   score: number;

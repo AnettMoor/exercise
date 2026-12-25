@@ -10,7 +10,7 @@ import { MAX_OFFSET, caseFilter, findingId, fromBeforeTo, instant, queryText, so
 const integer = (min: number, max: number) =>
   z
     .string()
-    .regex(/^\d{1,6}$/, 'expected a whole number')
+    .regex(/^\d{1,6}$/, 'Expected a whole number')
     .transform(Number)
     .pipe(z.number().min(min).max(max));
 

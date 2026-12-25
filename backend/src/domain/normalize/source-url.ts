@@ -40,7 +40,7 @@ export function isHttpUrl(url: URL): boolean {
 }
 
 // Tracking parameters and a trailing slash don't change which page a URL points to.
-export function canonicalUrl(url: URL): string {
+function canonicalUrl(url: URL): string {
   const copy = new URL(url.href);
   for (const key of [...copy.searchParams.keys()]) {
     if (key.toLowerCase().startsWith('utm_')) copy.searchParams.delete(key);

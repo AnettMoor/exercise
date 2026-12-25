@@ -34,7 +34,7 @@ export function createApp({
       next();
       return;
     }
-    const body: ErrorResponse = { error: { code: 'forbidden', message: 'unknown host' } };
+    const body: ErrorResponse = { error: { code: 'forbidden', message: 'Unknown host' } };
     res.status(403).json(body);
   });
 
@@ -51,7 +51,7 @@ export function createApp({
   app.use('/mcp', mcpRouter(repository, allowedOrigins, mcpCallsPerMinute));
 
   app.use((_req, res) => {
-    const body: ErrorResponse = { error: { code: 'not_found', message: 'no such endpoint' } };
+    const body: ErrorResponse = { error: { code: 'not_found', message: 'No such endpoint' } };
     res.status(404).json(body);
   });
 
@@ -64,7 +64,7 @@ export function createApp({
       body = {
         error: {
           code: 'bad_request',
-          message: 'invalid request',
+          message: 'Invalid request',
           details: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
         },
       };
@@ -74,12 +74,12 @@ export function createApp({
     // Errors Express raises itself for bad input, e.g. a malformed percent-encoding.
     const status = (error as { status?: unknown }).status;
     if (typeof status === 'number' && status >= 400 && status < 500) {
-      body = { error: { code: 'bad_request', message: 'invalid request' } };
+      body = { error: { code: 'bad_request', message: 'Invalid request' } };
       res.status(400).json(body);
       return;
     }
     res.log.error({ err: error }, 'request failed');
-    body = { error: { code: 'internal', message: 'internal error' } };
+    body = { error: { code: 'internal', message: 'Internal error' } };
     res.status(500).json(body);
   });
 

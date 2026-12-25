@@ -18,14 +18,14 @@ const envSchema = z.object({
   ALLOWED_ORIGINS: z
     .string()
     .transform((value) => value.split(',').map((part) => part.trim()).filter(Boolean))
-    .pipe(z.array(z.url({ protocol: /^https?$/ }).refine((url) => new URL(url).origin === url, 'expected an origin like http://127.0.0.1:3000')))
+    .pipe(z.array(z.url({ protocol: /^https?$/ }).refine((url) => new URL(url).origin === url, 'Expected an origin like http://127.0.0.1:3000')))
     .optional(),
   // Host names the app answers to, comma separated, without ports. Any other Host header is
   // refused, which stops DNS rebinding: a website pointing its own name at 127.0.0.1.
   ALLOWED_HOSTS: z
     .string()
     .transform((value) => value.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean))
-    .pipe(z.array(z.string().regex(/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)$/, 'expected a host name without scheme or port, like localhost')).min(1))
+    .pipe(z.array(z.string().regex(/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)$/, 'Expected a host name without scheme or port, like localhost')).min(1))
     .optional(),
 });
 

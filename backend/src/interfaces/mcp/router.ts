@@ -9,7 +9,7 @@ import { createRateLimiter, type RateLimiter } from './rate-limit.js';
 import { toolError } from './results.js';
 import { callTool, TOOL_LIST } from './tools.js';
 
-export const PROTOCOL_VERSION = '2026-07-28';
+const PROTOCOL_VERSION = '2026-07-28';
 const SUPPORTED_VERSIONS = [PROTOCOL_VERSION];
 const SERVER_INFO = { name: 'findings-search', version: '1.0.0' };
 // The tool set only changes with a deploy.

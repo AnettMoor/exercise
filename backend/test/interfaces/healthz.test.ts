@@ -33,7 +33,7 @@ test('requests for any other host name are refused, on every route (DNS rebindin
     for (const host of ['evil.example:3000', 'evil.example', '127.0.0.1.evil.example', '0.0.0.0:3000']) {
       const res = await request(app).get(path).set('Host', host);
       assert.equal(res.status, 403, `${host} ${path}`);
-      assert.deepEqual(res.body, { error: { code: 'forbidden', message: 'unknown host' } });
+      assert.deepEqual(res.body, { error: { code: 'forbidden', message: 'Unknown host' } });
     }
   }
   const post = await request(app).post('/mcp').set('Host', 'evil.example:3000').set('Content-Type', 'application/json').send('{}');

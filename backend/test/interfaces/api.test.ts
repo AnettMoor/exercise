@@ -120,7 +120,7 @@ test('finding detail: 404 for an unknown finding id or source id', async () => {
   for (const id of ['0190a3b4-0000-8000-8000-0000000000ff', 'F-99999']) {
     const res = await request(app).get(`/api/findings/${id}`);
     assert.equal(res.status, 404, id);
-    assert.deepEqual(res.body, { error: { code: 'not_found', message: 'finding not found' } });
+    assert.deepEqual(res.body, { error: { code: 'not_found', message: 'Finding not found' } });
   }
   assert.equal((await request(app).get(`/api/findings/${'F'.repeat(101)}`)).status, 400);
 });
@@ -194,6 +194,6 @@ test('an internal error gives a generic 500 without details', async () => {
   repository.failWith = new Error('connection to 127.0.0.1:5432 refused, password=secret');
   const res = await request(app).get('/api/findings');
   assert.equal(res.status, 500);
-  assert.deepEqual(res.body, { error: { code: 'internal', message: 'internal error' } });
+  assert.deepEqual(res.body, { error: { code: 'internal', message: 'Internal error' } });
   assert.doesNotMatch(res.text, /5432|secret/);
 });

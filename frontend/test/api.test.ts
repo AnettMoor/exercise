@@ -29,7 +29,7 @@ test('a shared source id gives the findings to pick from', () => {
 test('other errors give no choices', () => {
   assert.equal(ambiguousChoices(undefined), null);
   assert.equal(ambiguousChoices(new Error('network')), null);
-  assert.equal(ambiguousChoices(new ApiError(404, 'finding not found', { error: { code: 'not_found' } })), null);
+  assert.equal(ambiguousChoices(new ApiError(404, 'Finding not found', { error: { code: 'not_found' } })), null);
   assert.equal(ambiguousChoices(new ApiError(409, 'x', null)), null);
   assert.equal(ambiguousChoices(new ApiError(409, 'x', { error: { code: 'ambiguous_id' } })), null);
 });

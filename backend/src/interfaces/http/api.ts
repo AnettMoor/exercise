@@ -35,7 +35,7 @@ export function apiRouter(repository: FindingRepository): express.Router {
     const details = await resolveFinding(repository, id);
     const [detail] = details;
     if (!detail) {
-      const body: ErrorResponse = { error: { code: 'not_found', message: 'finding not found' } };
+      const body: ErrorResponse = { error: { code: 'not_found', message: 'Finding not found' } };
       res.status(404).json(body);
       return;
     }

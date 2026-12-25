@@ -23,12 +23,12 @@ export const queryText = z
   .max(1000)
   .superRefine((value, ctx) => {
     const problem = queryProblem(value);
-    if (problem) ctx.addIssue({ code: 'custom', message: `query too long: ${problem}` });
+    if (problem) ctx.addIssue({ code: 'custom', message: `Query too long: ${problem}` });
   });
 
 // `none` asks for findings without a case. A case id may be written C-104, c-104 or c104.
 export const caseFilter = z
-  .union([z.literal('none'), z.string().trim().regex(CASE_ID, 'expected a case id like C-101, or none')])
+  .union([z.literal('none'), z.string().trim().regex(CASE_ID, 'Expected a case id like C-101, or none')])
   // The regex has already matched, so parseCaseId can't return null here.
   .transform((value) => (value === 'none' ? null : parseCaseId(value)!));
 
@@ -39,7 +39,7 @@ export const sourceHost = z.string().trim().min(1).max(253);
 export const findingId = z.string().trim().min(1).max(100);
 
 export const fromBeforeTo = <T extends z.ZodType<{ from?: Date; to?: Date }>>(schema: T): T =>
-  schema.refine((p) => !p.from || !p.to || p.from < p.to, { message: 'from must be before to', path: ['from'] });
+  schema.refine((p) => !p.from || !p.to || p.from < p.to, { message: 'The from date must be before the to date', path: ['from'] });
 
 // Responses are about data that changes with every import, so nothing is cached.
 export const noStore: express.RequestHandler = (_req, res, next) => {

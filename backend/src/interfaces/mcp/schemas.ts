@@ -8,11 +8,11 @@ import { NOTE_TAGS } from '../../domain/note-tags.js';
 import { MAX_PHRASES, MAX_QUERY_LENGTH, MAX_WORDS } from '../../domain/search/query.js';
 import { MAX_OFFSET, caseFilter, findingId, fromBeforeTo, instant, queryText, sourceHost } from '../shared/inputs.js';
 
-export const MCP_DEFAULT_LIMIT = 10;
-export const MCP_MAX_LIMIT = 50;
+const MCP_DEFAULT_LIMIT = 10;
+const MCP_MAX_LIMIT = 50;
 
 // Fields a source writes freely. Any of them can carry text aimed at an AI reader.
-export const SOURCE_TEXT_FIELDS = ['sourceId', 'entity', 'typeRaw', 'observedRaw', 'sourceRaw', 'notes'] as const;
+const SOURCE_TEXT_FIELDS = ['sourceId', 'entity', 'typeRaw', 'observedRaw', 'sourceRaw', 'notes'] as const;
 export type SourceTextField = (typeof SOURCE_TEXT_FIELDS)[number];
 
 // Fewer filters than REST on purpose: no sort (agents want the best match first), no issue filters
@@ -43,7 +43,7 @@ export const listCasesArgs = z.strictObject({});
 const typeCounts = z.partialRecord(z.enum(FINDING_TYPES), z.number().int());
 const range = z.tuple([z.number().int(), z.number().int()]);
 
-export const mcpFinding = z.object({
+const mcpFinding = z.object({
   id: z.string(),
   sourceId: z.string().nullable().describe('The id in the source file. Not unique.'),
   type: z.enum(FINDING_TYPES),

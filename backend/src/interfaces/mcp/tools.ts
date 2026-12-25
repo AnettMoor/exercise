@@ -24,7 +24,7 @@ interface Tool<Args extends z.ZodType> {
 
 const tool = <Args extends z.ZodType>(definition: Tool<Args>) => definition;
 
-export const TOOLS = [
+const TOOLS = [
   tool({
     name: 'search_findings',
     title: 'Search findings',

@@ -16,8 +16,8 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const error = (body as ErrorResponse | null)?.error;
-    // Validation details say what to change, e.g. "query too long: at most 10 different words".
-    const message = error?.details?.length ? error.details.map((detail) => detail.message).join('; ') : (error?.message ?? `request failed (${res.status})`);
+    // Validation details say what to change, e.g. "Query too long: at most 10 different words".
+    const message = error?.details?.length ? error.details.map((detail) => detail.message).join('; ') : (error?.message ?? `Request failed (${res.status})`);
     throw new ApiError(res.status, message, body);
   }
   return body as T;
