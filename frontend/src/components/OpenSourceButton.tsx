@@ -9,7 +9,7 @@ export function OpenSourceButton({ defangedUrl }: { defangedUrl: string }) {
   function open() {
     if (!url) return;
     const host = new URL(url).hostname;
-    if (!confirm(`You are opening an external source: ${host}\nIt may be dangerous. Continue?`)) return;
+    if (!confirm(`You are opening an external source on ${host}:\n${url}\nIt may be dangerous. Continue?`)) return;
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 
