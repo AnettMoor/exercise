@@ -17,7 +17,9 @@ const DECLARED: Record<string, FindingType> = {
 
 const OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
 const IPV4 = new RegExp(`^${OCTET}(?:\\.${OCTET}){3}$`);
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The characters addresses use in practice, at a domain name. Anything wider lets markup such as
+// `![x](//host/p.png)@a.example` pass as an email.
+const EMAIL = /^[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const WALLET = /^0x[0-9a-f]{40}$/i;
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 // Only heuristics: usernames look like `salt_drift73`, pseudonyms like `Öökull`.

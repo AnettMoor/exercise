@@ -10,6 +10,7 @@ test('a defanged http(s) source becomes the URL again', () => {
 test('literal brackets and embedded URLs come back as they were', () => {
   assert.equal(refangUrl('hxxps[://]a[.]example/x[[]1][.]php?q=[[][.]]'), 'https://a.example/x[1].php?q=[.]');
   assert.equal(refangUrl('hxxps[://]chat[.]example/r?u=https[://]evil[.]example/x'), 'https://chat.example/r?u=https://evil.example/x');
+  assert.equal(refangUrl('hxxps[://]a[.]example/![x][(][//]1572395042/p[.]png)'), 'https://a.example/![x](//1572395042/p.png)');
 });
 
 test('anything not in the server form, or not http(s) afterwards, cannot be opened', () => {

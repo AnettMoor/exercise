@@ -27,6 +27,12 @@ test('scheme-less URLs lose their dots (F-10930)', () => {
   assert.equal(defangUrl('forum.example/thread/88'), 'forum[.]example/thread/88');
 });
 
+test('protocol-relative hosts and Markdown links are broken anywhere in the value', () => {
+  assert.equal(defangUrl('//1572395042/p.png'), '[//]1572395042/p[.]png');
+  assert.equal(defangUrl('https://a.example/![x](https:1572395042/p)'), 'hxxps[://]a[.]example/![x] (https:1572395042/p)');
+  assert.equal(defangUrl('https://a.example//x'), 'hxxps[://]a[.]example[//]x');
+});
+
 test('the result never contains a recognisable URL', () => {
   for (const raw of ['https://a.example', 'HTTPS://A.EXAMPLE/x', 'ftp://a.example', 'javascript:x', 'a.example', '  https://a.example']) {
     const out = defangUrl(raw);
@@ -47,6 +53,8 @@ const SOURCE_URLS = [
   'http://archive.example/hxxp/hxxps[://]',
   'https://user:p.w@chat.example:8080/a.b',
   'https://[::ffff:1.2.3.4]/',
+  'https://a.example/![x](//1572395042/p.png)',
+  'https://a.example/[(]//]((',
 ];
 
 test('a source URL is defanged so the UI can restore it exactly', () => {
@@ -57,6 +65,7 @@ test('a source URL is defanged so the UI can restore it exactly', () => {
     const defanged = defangSourceUrl(url);
     assert.doesNotMatch(defanged, /[a-z]+:\/\//i, url);
     assert.doesNotMatch(defanged, /\w\.\w/, url);
+    assert.doesNotMatch(defanged.replace(/\[:?\/\/\]/g, ''), /\/\/|\]\(/, url);
     assert.equal(refangUrl(defanged), new URL(url).href, url);
   }
 });
@@ -77,10 +86,14 @@ test('URLs inside text are defanged, the rest of the text is kept (F-10934)', ()
     defangUrlsInText('see ![x](https://evil.example/p?d=1) and www.evil.example').text,
     'see ![x](hxxps[://]evil[.]example/p?d=1) and www[.]evil[.]example',
   );
+  assert.equal(
+    defangUrlsInText('![x](//evil.example/p.png) and ![y](//1572395042/a)').text,
+    '![x]([//]evil[.]example/p[.]png) and ![y]([//]1572395042/a)',
+  );
 });
 
 test('bare domains, emails and ordinary colons in text are left alone', () => {
-  for (const text of ['Registered harbor-drift.example last week', 'mail from a.b@c.example', 'metadata: none', 'data: 5 records']) {
+  for (const text of ['Registered harbor-drift.example last week', 'mail from a.b@c.example', 'metadata: none', 'data: 5 records', 'and/or // done']) {
     assert.equal(defangUrlsInText(text).text, text);
   }
 });

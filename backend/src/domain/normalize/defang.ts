@@ -1,19 +1,22 @@
 import type { Range } from '../finding.js';
 
-// Breaks a URL so chat clients and editors don't turn it into a live link:
-// https://chat.example/1 -> hxxps[://]chat[.]example/1. Every source URL is defanged
+// Breaks a URL so chat clients, editors and Markdown don't turn it into a live link or image:
+// https://chat.example/1 -> hxxps[://]chat[.]example/1. A protocol-relative `//host` and the
+// `](` of a Markdown link are broken too, wherever they are. Every source URL is defanged
 // before it leaves the server (REST and MCP); the original stays in the database.
 export function defangUrl(value: string): string {
   return value
     .replace(/^(\s*)http/i, (_, space: string) => `${space}hxxp`)
     .replace(/^(\s*[^:/\s]*):(\/\/)?/, (_, scheme: string, slashes?: string) => `${scheme}[:${slashes ?? ''}]`)
+    .replace(/(?<!\[:)\/\//g, '[//]')
+    .replaceAll('](', '] (')
     .replaceAll('.', '[.]');
 }
 
 // The defanged form of a well-formed http(s) source URL, which the UI turns back into the exact
 // URL to open it (frontend lib/source.ts). It reads like defangUrl, but a literal `[` is written
-// `[[]`, so every `[` in the result starts `[[]`, `[.]` or `[://]` and undoing it is never
-// ambiguous. A URL inside the path or query loses its `://` too.
+// `[[]`, so every `[` in the result starts `[[]`, `[.]`, `[://]`, `[//]` or `[(]` and undoing it
+// is never ambiguous. A URL inside the path or query loses its `://` too.
 export function defangSourceUrl(value: string): string {
   let url: URL;
   try {
@@ -23,13 +26,14 @@ export function defangSourceUrl(value: string): string {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return defangUrl(value);
   const rest = url.href.slice(url.protocol.length + 2);
-  return `hxxp${url.protocol === 'https:' ? 's' : ''}[://]${rest.replace(/\[|\.|:\/\//g, (token) => `[${token}]`)}`;
+  // Every `(` is written `[(]`, so a `]` is never followed by one, as in a Markdown link.
+  return `hxxp${url.protocol === 'https:' ? 's' : ''}[://]${rest.replace(/\[|\.|:\/\/|\/\/|\(/g, (token) => `[${token}]`)}`;
 }
 
-// URLs inside free text: anything with a scheme and //, script-capable schemes without one, and
-// www. hosts. Bare domains are left alone: they are what analysts search for, and markdown does
-// not turn them into links.
-const URL_IN_TEXT = /\b(?:[a-z][a-z0-9+.-]*:\/\/|(?:javascript|vbscript|data):(?=\S)|www\.)[^\s<>"'`]*/gi;
+// URLs inside free text: anything with a scheme and //, a protocol-relative //host,
+// script-capable schemes without //, and www. hosts. Bare domains are left alone: they are what
+// analysts search for, and markdown does not turn them into links.
+const URL_IN_TEXT = /(?:\b(?:[a-z][a-z0-9+.-]*:\/\/|(?:javascript|vbscript|data):(?=\S)|www\.)|(?<![\w:/])\/\/(?=[^\s/]))[^\s<>"'`]*/gi;
 
 export interface DefangedText {
   text: string;
