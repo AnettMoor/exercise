@@ -111,7 +111,7 @@ test('results: source URLs defanged, times in Zulu, issues included', async () =
   assert.equal(hit.finding.observedRaw, '2026-09-10T14:11:30+03:00');
   assert.equal(hit.finding.ingestedAt, '2026-12-22T08:00:00.123Z');
   assert.deepEqual(hit.finding.issues, ['suspicious_instructions']);
-  assert.deepEqual(res.body.facets, { types: { domain: 1 } });
+  assert.deepEqual(res.body.typeCounts, { domain: 1 });
   assert.doesNotMatch(res.text, /https?:\/\//);
 });
 

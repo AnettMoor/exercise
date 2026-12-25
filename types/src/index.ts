@@ -67,7 +67,7 @@ export interface SearchResponse {
   limit: number;
   offset: number;
   items: SearchHitDto[];
-  facets: { types: TypeCounts }; // for the query, ignoring the type filter
+  typeCounts: TypeCounts; // for the query, ignoring the type filter
 }
 
 export interface CopyDto {

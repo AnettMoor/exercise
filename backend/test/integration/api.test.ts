@@ -44,7 +44,7 @@ describe('REST API on fixture data', () => {
     await db.drop();
   });
 
-  test('search, with highlights, facets and copy groups', async () => {
+  test('search, with highlights, type counts and copy groups', async () => {
     const res = await request(app).get('/api/findings?q=phishing&view=unique').expect(200);
     const body = res.body as SearchResponse;
     assert.equal(body.total, 1);
@@ -53,7 +53,7 @@ describe('REST API on fixture data', () => {
     assert.equal(hit?.finding.observedAt, '2026-09-01T10:00:00Z');
     assert.equal(hit?.finding.sourceUrl, 'hxxps[://]forum[.]example/1');
     assert.deepEqual(hit?.highlights.notes, [[8, 16]]);
-    assert.deepEqual(body.facets.types, { domain: 1 });
+    assert.deepEqual(body.typeCounts, { domain: 1 });
   });
 
   test('source id lookup returns both records that share an id', async () => {

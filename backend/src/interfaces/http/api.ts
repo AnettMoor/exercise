@@ -24,8 +24,7 @@ export function apiRouter(repository: FindingRepository): express.Router {
       limit: request.limit,
       offset: request.offset,
       items: page.items.map(toHitDto),
-      // MCP calls this `typeCounts`. Both names stay, so neither client breaks.
-      facets: { types: page.typeCounts },
+      typeCounts: page.typeCounts,
     };
     res.json(body);
   });
