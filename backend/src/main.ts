@@ -27,8 +27,16 @@ const server = app.listen(config.port, config.host, (error) => {
   logger.info(`listening on http://${config.host}:${config.port}`);
 });
 
+// Podman sends SIGKILL 10 seconds after SIGTERM. Requests still running after 8 are cut off here
+// instead, so the exit is logged.
+const SHUTDOWN_DEADLINE_MS = 8000;
+
 function shutdown(signal: NodeJS.Signals): void {
   logger.info({ signal }, 'shutting down');
+  setTimeout(() => {
+    logger.error('requests still running at the shutdown deadline, exiting');
+    process.exit(1);
+  }, SHUTDOWN_DEADLINE_MS).unref();
   server.close(() => {
     void pool.end().then(() => process.exit(0));
   });
