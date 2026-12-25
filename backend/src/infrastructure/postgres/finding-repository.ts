@@ -8,7 +8,7 @@ import type {
   SearchPage,
   StoredFinding,
 } from '../../application/ports.js';
-import type { CleanFinding, Finding } from '../../domain/finding.js';
+import type { CleanFinding, Finding, TypeCounts } from '../../domain/finding.js';
 import * as queries from './finding-queries.js';
 import { LOCK_KEYS } from './lock-keys.js';
 import { withTransaction } from './transaction.js';
@@ -137,6 +137,10 @@ export class PostgresFindingRepository implements FindingRepository {
 
   findBySourceId(sourceId: string): Promise<Finding[]> {
     return queries.findBySourceId(this.#pool, sourceId);
+  }
+
+  countTypes(): Promise<TypeCounts> {
+    return queries.countTypes(this.#pool);
   }
 
   listCases(): Promise<CaseList> {

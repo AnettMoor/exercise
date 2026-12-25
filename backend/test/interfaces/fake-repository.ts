@@ -1,12 +1,12 @@
 import type {
-  CaseSummary,
+  CaseList,
   FindingRepository,
   SaveResult,
   SearchCriteria,
   SearchPage,
   StoredFinding,
 } from '../../src/application/ports.js';
-import type { Finding } from '../../src/domain/finding.js';
+import type { Finding, TypeCounts } from '../../src/domain/finding.js';
 
 export const sampleFinding = (extra: Partial<Finding> = {}): Finding => ({
   id: '0190a3b4-0000-8000-8000-000000000001',
@@ -32,6 +32,7 @@ export const sampleFinding = (extra: Partial<Finding> = {}): Finding => ({
 export class FakeRepository implements FindingRepository {
   criteria: SearchCriteria | undefined;
   page: SearchPage = { total: 0, items: [], typeCounts: {} };
+  typeCounts: TypeCounts = {};
   stored: StoredFinding | null = null;
   related: Finding[] = [];
   sourceIdMatches: Finding[] = [];
@@ -63,7 +64,11 @@ export class FakeRepository implements FindingRepository {
     return this.sourceIdMatches.filter((finding) => finding.sourceId === sourceId);
   }
 
-  async listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
+  async countTypes(): Promise<TypeCounts> {
+    return this.typeCounts;
+  }
+
+  async listCases(): Promise<CaseList> {
     return {
       cases: [{ id: 'C-101', findings: 2, types: { domain: 2 }, firstSeen: new Date('2026-09-01T10:00:00Z'), lastSeen: null }],
       withoutCase: 1,

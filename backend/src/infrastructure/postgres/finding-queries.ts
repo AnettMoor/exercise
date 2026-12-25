@@ -25,6 +25,11 @@ const findingColumns = (t: string) => `
 const FINDING_COLUMNS = findingColumns('f');
 const STORED_COLUMNS = `${FINDING_COLUMNS}, f.raw, f.exact_key, f.dedup_key`;
 
+// Whether finding `f` is in the case given as a parameter, or in no case at all.
+const inCase = (caseParam: string) =>
+  `EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${caseParam})`;
+const IN_NO_CASE = 'NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)';
+
 interface FindingRow {
   id: string;
   source_id: string;
@@ -134,11 +139,8 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
 function filterConditions(criteria: SearchCriteria, params: Params): string[] {
   const { filters } = criteria;
   const where: string[] = [];
-  if (filters.caseId === null) {
-    where.push('NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)');
-  } else if (filters.caseId !== undefined) {
-    where.push(`EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${params.add(filters.caseId)})`);
-  }
+  if (filters.caseId === null) where.push(IN_NO_CASE);
+  else if (filters.caseId !== undefined) where.push(inCase(params.add(filters.caseId)));
   if (filters.source !== undefined) where.push(`f.source_label = ${params.add(filters.source)}`);
   if (filters.sourceId !== undefined) where.push(`f.source_id = ${params.add(filters.sourceId)}`);
   if (filters.from) where.push(`f.observed_at >= ${params.add(filters.from)}`);
@@ -189,7 +191,7 @@ function strictMatches(prepared: PreparedQuery, params: Params): MatchSql[] {
     { flag: 'm_source_id', condition: asStart ? `lower(f.source_id) LIKE like_escape(${id}) || '%'` : `lower(f.source_id) = ${id}` },
     {
       flag: 'm_case',
-      condition: caseValue && `EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${caseValue})`,
+      condition: caseValue && inCase(caseValue),
       ids: `SELECT fc.finding_id AS id FROM finding_cases fc WHERE fc.case_id = ${caseValue}`,
     },
     // A row whose words all match as full text also matches word by word, so the text match
@@ -219,7 +221,7 @@ function fuzzyMatches(criteria: SearchCriteria, prepared: PreparedQuery, params:
   const allowed = criteria.query.phrases.length === 0 && prepared.qnLength >= 4;
   const value = allowed ? params.add(prepared.qn) : '';
   return {
-    entity: allowed && prepared.qnLength >= 4
+    entity: allowed
       ? `(f.entity_norm % ${value} AND similarity(f.entity_norm, ${value}) >= ${ENTITY_SIMILARITY})`
       : null,
     notes: allowed && prepared.qnLength >= 5
@@ -287,7 +289,7 @@ const SCORE = `(
   + m_case::int * 100
   + m_entity_sub::int * 20
   + CASE WHEN m_text THEN ts_rank_cd(tsv, tsq) * 10 ELSE 0 END
-  + (m_notes_sub OR (m_words AND NOT m_text))::int
+  + m_notes_any::int
   + CASE WHEN m_fuzzy THEN greatest(similarity(entity_norm, qn), coalesce(word_similarity(qn, notes_norm), 0)) ELSE 0 END
 )`;
 
@@ -308,6 +310,7 @@ interface SearchRow extends FindingRow {
   m_words: boolean;
   m_entity_sub: boolean;
   m_notes_sub: boolean;
+  m_notes_any: boolean; // a piece of the notes, or the words one by one without a full-text match
   m_fuzzy: boolean;
   m_fuzzy_entity: boolean;
   entity_et: string | null;
@@ -348,7 +351,8 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
       ${typeFilter}
     ),
     scored AS (
-      SELECT matched.*, ${SCORE}::float8 AS score FROM matched
+      SELECT flagged.*, ${SCORE}::float8 AS score
+      FROM (SELECT matched.*, (m_notes_sub OR (m_words AND NOT m_text)) AS m_notes_any FROM matched) flagged
     ),
     shown AS (
       ${unique
@@ -360,7 +364,7 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
       ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
     )
     SELECT ${findingColumns('page')},
-      page.score, page.m_exact, page.m_source_id, page.m_case, page.m_text, page.m_words, page.m_entity_sub, page.m_notes_sub, page.m_fuzzy, page.m_fuzzy_entity,
+      page.score, page.m_exact, page.m_source_id, page.m_case, page.m_text, page.m_words, page.m_entity_sub, page.m_notes_sub, page.m_notes_any, page.m_fuzzy, page.m_fuzzy_entity,
       CASE WHEN page.m_text OR page.m_words THEN ts_headline('fs_et', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_et,
       CASE WHEN page.m_text OR page.m_words THEN ts_headline('fs_en', page.entity, page.tsq, ${HEADLINE_OPTIONS}) END AS entity_en,
       CASE WHEN (page.m_text OR page.m_words) AND page.notes IS NOT NULL THEN ts_headline('fs_et', page.notes, page.tsq, ${HEADLINE_OPTIONS}) END AS notes_et,
@@ -398,7 +402,7 @@ function toHit(row: SearchRow, queryText: string): SearchHit {
   if (row.m_case) matchedBy.push('case');
   if (row.m_text) matchedBy.push('text');
   if (row.m_entity_sub) matchedBy.push('entity_substring');
-  if (row.m_notes_sub || (row.m_words && !row.m_text)) matchedBy.push('notes_substring');
+  if (row.m_notes_any) matchedBy.push('notes_substring');
   if (row.m_fuzzy) matchedBy.push('fuzzy');
 
   // A fuzzy entity match is a near-miss of the whole entity, so the whole entity is marked.
@@ -479,6 +483,13 @@ export async function findBySourceId(pool: pg.Pool, sourceId: string): Promise<F
   return rows.map(toFinding);
 }
 
+export async function countTypes(pool: pg.Pool): Promise<TypeCounts> {
+  const { rows } = await pool.query<{ type: FindingType; count: number }>(
+    'SELECT type, count(*)::int AS count FROM findings GROUP BY type',
+  );
+  return Object.fromEntries(rows.map((row) => [row.type, row.count]));
+}
+
 export async function listCases(pool: pg.Pool): Promise<CaseList> {
   const [totals, types, without] = await Promise.all([
     pool.query<{ id: string; findings: number; first_seen: Date | null; last_seen: Date | null }>(
@@ -494,8 +505,7 @@ export async function listCases(pool: pg.Pool): Promise<CaseList> {
        GROUP BY fc.case_id, f.type`,
     ),
     pool.query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM findings f
-       WHERE NOT EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id)`,
+      `SELECT count(*)::int AS count FROM findings f WHERE ${IN_NO_CASE}`,
     ),
   ]);
 

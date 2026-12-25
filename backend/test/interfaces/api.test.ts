@@ -150,7 +150,7 @@ test('finding detail: the raw record keeps everything but its sourceUrl is defan
 
 test('cases and types', async () => {
   const { repository, app } = setup();
-  repository.page = { total: 0, items: [], typeCounts: { domain: 3, ip: 1 } };
+  repository.typeCounts = { domain: 3, ip: 1 };
   const cases = await request(app).get('/api/cases').expect(200);
   assert.deepEqual(cases.body, {
     cases: [{ id: 'C-101', findings: 2, types: { domain: 2 }, firstSeen: '2026-09-01T10:00:00Z', lastSeen: null }],

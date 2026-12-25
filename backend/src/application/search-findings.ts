@@ -19,8 +19,9 @@ export async function searchFindings(
 ): Promise<SearchPage> {
   const query = parseQuery(request.query);
   const hasQuery = query.text !== '';
+  let sort = request.sort ?? (hasQuery ? 'relevance' : 'newest');
   // Without a query there is nothing to rank by, so newest first.
-  const sort = request.sort === 'relevance' && !hasQuery ? 'newest' : (request.sort ?? (hasQuery ? 'relevance' : 'newest'));
+  if (sort === 'relevance' && !hasQuery) sort = 'newest';
 
   return repository.search({
     query,
