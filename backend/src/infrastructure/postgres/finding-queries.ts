@@ -9,6 +9,7 @@ import type {
 } from '../../application/ports.js';
 import type { Finding, FindingType, Language, Range, TypeCounts } from '../../domain/finding.js';
 import type { IssueFlag } from '../../domain/issues.js';
+import { parseCaseId } from '../../domain/normalize/case-id.js';
 import { MARK_END, MARK_START, mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
 import type { ParsedQuery } from '../../domain/search/query.js';
 
@@ -80,9 +81,8 @@ class Params {
 }
 
 // The parts of the query the database derives from its text: the normalized form (same
-// f_unaccent as the stored columns, issue 63), a case id written as C-104, c-104 or c104 (the
-// spellings parseCaseId in domain/normalize/case-id.ts accepts), and
-// the full-text queries with their translations. They are computed in a statement of their own
+// f_unaccent as the stored columns, issue 63) and the full-text queries with their
+// translations, plus the case id it names, if any. They are computed in a statement of their own
 // and passed to the search as plain values. Written inline, search_tsquery() runs again for
 // every row Postgres rechecks, translation lookup included, which on a large table is over
 // a hundred times slower.
@@ -104,7 +104,6 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
   const { rows } = await pool.query<{
     qn: string;
     qn_length: number;
-    case_id: string | null;
     source_id: string | null;
     tsq: string | null;
     phrase_tsq: string | null;
@@ -112,7 +111,6 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
   }>(
     `SELECT lower(f_unaccent($1::text)) AS qn,
             length(lower(f_unaccent($1::text)))::int AS qn_length,
-            'C-' || substring(lower($1::text) FROM '^c-?(\\d+)$') AS case_id,
             'f-' || substring(lower($1::text) FROM '^(?:f-?)?(\\d+)$') AS source_id,
             search_tsquery($2::text[], $3::text[])::text AS tsq,
             search_tsquery('{}', $3::text[])::text AS phrase_tsq,
@@ -129,7 +127,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
   return {
     qn: row.qn,
     qnLength: row.qn_length,
-    caseId: row.case_id,
+    caseId: parseCaseId(query.text),
     sourceId: row.source_id,
     tsq: row.tsq,
     phraseTsq: row.phrase_tsq,
