@@ -1,15 +1,16 @@
 // Maps use case results to MCP tool results. On top of the REST mapping (defanged URLs, UTC
 // times), URLs inside entities are defanged too, so an agent can't render them as links or
-// images. Note text never goes to the agent: a note that is one of our known sentences becomes
-// its tag, any other note is withheld (README: Notes and AI agents). Other source fields that
-// address an AI reader are withheld as well and named in `suspicious`, so the agent can report
-// them without reading them (PLAN Q8).
+// images. Nothing a source wrote reaches the agent unless it has a shape we recognise: a note
+// only as the tag of a known sentence, the other source fields only when they have their
+// expected format. Anything else is withheld (README: Notes and AI agents). Fields that address
+// an AI reader are named in `suspicious`, so the agent can report them without reading them.
 import type { CaseList } from '../../application/list-cases.js';
 import type { FindingDetail } from '../../application/get-finding.js';
 import type { SearchPage } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';
+import { declaredType, hasEntityFormat } from '../../domain/normalize/type.js';
 import { noteTag } from '../../domain/note-tags.js';
 import { toCaseDto, toFindingDto } from '../http/dto.js';
 import type { McpFinding, SourceTextField } from './schemas.js';
@@ -39,6 +40,19 @@ const sourceText = (finding: Finding): Record<SourceTextField, string | null> =>
   notes: finding.notes,
 });
 
+// One token of letters, digits and a few separators: an id can't hold a sentence.
+const SOURCE_ID = /^[\p{L}\p{N}][\p{L}\p{N}._:-]{0,63}$/u;
+
+// Whether each field other than the notes has the format it should have. A value that doesn't is
+// free text, and free text from a source is withheld whether or not it looks like an injection.
+const hasFormat = (finding: Finding): Record<Exclude<SourceTextField, 'notes'>, boolean> => ({
+  sourceId: SOURCE_ID.test(finding.sourceId),
+  entity: hasEntityFormat(finding.entity),
+  typeRaw: declaredType(finding.typeRaw) !== null,
+  observedRaw: finding.observedAt !== null,
+  sourceRaw: finding.sourceUrl !== null,
+});
+
 export function toMcpFinding(finding: Finding): McpFinding {
   const fields: SourceTextField[] = [];
   const reasons = new Set<string>();
@@ -54,7 +68,11 @@ export function toMcpFinding(finding: Finding): McpFinding {
   }
 
   const tag = finding.notes === null || fields.includes('notes') ? null : noteTag(finding.notes, finding.entity);
-  const withheld: SourceTextField[] = fields.filter((field) => field !== 'notes');
+  const formats = Object.entries(hasFormat(finding)) as [SourceTextField, boolean][];
+  const withheld = formats
+    .filter(([field, ok]) => !ok || fields.includes(field))
+    .map(([field]) => field)
+    .filter((field) => sourceText(finding)[field]);
   if (finding.notes !== null && tag === null) withheld.push('notes');
   const show = <T>(field: SourceTextField, value: T) => (withheld.includes(field) ? null : value);
 

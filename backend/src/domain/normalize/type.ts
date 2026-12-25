@@ -39,6 +39,11 @@ function guessNameType(entity: string): 'username' | 'pseudonym' | null {
   return null;
 }
 
+// Whether the entity has the shape of one of the types, rather than being free text.
+export function hasEntityFormat(entity: string): boolean {
+  return typeFromFormat(entity) !== null || guessNameType(entity) !== null;
+}
+
 export function declaredType(typeRaw: unknown): FindingType | null {
   if (typeof typeRaw !== 'string') return null;
   return DECLARED[typeRaw.trim().toLowerCase()] ?? null;

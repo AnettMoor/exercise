@@ -326,9 +326,9 @@ test('a finding without notes has no tag and nothing withheld', async () => {
   assert.deepEqual(item?.finding.withheld, []);
 });
 
-test('URLs inside entities are defanged, and highlights still point at the matched text', async () => {
+test('an entity that looks like a www host is defanged, and its highlight covers the host', async () => {
   const { repository, app } = setup();
-  const entity = 'http://evil.example login';
+  const entity = 'www.evil.example';
   repository.page = {
     total: 1,
     items: [
@@ -336,18 +336,47 @@ test('URLs inside entities are defanged, and highlights still point at the match
         finding: sampleFinding({ entity, notes: null }),
         score: 1,
         matchedBy: ['text' as const],
-        highlights: { entity: [[entity.indexOf('login'), entity.indexOf('login') + 5]], notes: [] },
+        highlights: { entity: [[4, 8]], notes: [] },
         groupSize: 1,
       },
     ],
     typeCounts: { domain: 1 },
   };
-  const res = await call(app, 'search_findings', { query: 'login' });
-  assert.doesNotMatch(res.text, /https?:\/\//);
+  const res = await call(app, 'search_findings', { query: 'evil' });
   const [item] = searchResult.parse(res.body.result.structuredContent).items;
-  assert.equal(item?.finding.entity, 'hxxp[://]evil[.]example login');
-  const [[start, end]] = item!.highlights.entity as [[number, number]];
-  assert.equal(item?.finding.entity?.slice(start, end), 'login');
+  assert.equal(item?.finding.entity, 'www[.]evil[.]example');
+  assert.deepEqual(item?.highlights.entity, [[0, 20]]);
+});
+
+test('source fields without their expected format are withheld, with nothing suspicious in them', async () => {
+  const { repository, app } = setup();
+  repository.page = searchPage([
+    sampleFinding({
+      sourceId: 'see the case list',
+      entity: 'http://evil.example/login now',
+      typeRaw: 'url',
+      observedAt: null,
+      observedRaw: 'last tuesday, before the meeting',
+      sourceUrl: null,
+      sourceRaw: "javascript:alert('check your links')",
+      notes: null,
+    }),
+  ]);
+  const res = await call(app, 'search_findings', { query: 'x' });
+  const [item] = searchResult.parse(res.body.result.structuredContent).items;
+  const finding = item!.finding;
+  assert.deepEqual(finding.withheld, ['sourceId', 'entity', 'typeRaw', 'observedRaw', 'sourceRaw']);
+  assert.equal(finding.suspicious, undefined);
+  for (const field of finding.withheld) assert.equal(finding[field as keyof typeof finding] ?? null, null, field);
+  assert.doesNotMatch(res.text, /case list|evil|tuesday|alert/);
+});
+
+test('missing and empty source fields are not listed as withheld', async () => {
+  const { repository, app } = setup();
+  repository.page = searchPage([sampleFinding({ observedAt: null, observedRaw: null, sourceUrl: null, sourceRaw: '', notes: null })]);
+  const res = await call(app, 'search_findings', { query: 'x' });
+  const [item] = searchResult.parse(res.body.result.structuredContent).items;
+  assert.deepEqual(item?.finding.withheld, []);
 });
 
 test('transport and protocol errors', async () => {

@@ -70,6 +70,7 @@ describe('MCP on the real dataset', { skip }, () => {
     let seen = 0;
     const marked = new Set<string>();
     const withheldNotes = new Set<string>();
+    const withheldOther: string[] = [];
     for (let offset = 0; ; offset += 50) {
       const res = await call('search_findings', { limit: 50, offset });
       for (const text of Object.values(INJECTIONS)) assert.ok(!res.text.includes(text), text);
@@ -81,6 +82,7 @@ describe('MCP on the real dataset', { skip }, () => {
         }
         if (finding.suspicious) marked.add(finding.sourceId);
         if (finding.withheld.includes('notes')) withheldNotes.add(finding.sourceId);
+        for (const field of finding.withheld) if (field !== 'notes') withheldOther.push(field);
       }
       seen += items.length;
       if (items.length < 50) break;
@@ -90,6 +92,8 @@ describe('MCP on the real dataset', { skip }, () => {
     // The injections and the six HTML payloads: every other note is one of the known sentences.
     assert.equal(withheldNotes.size, 10, [...withheldNotes].join());
     for (const sourceId of Object.keys(INJECTIONS)) assert.ok(withheldNotes.has(sourceId), sourceId);
+    // The javascript:, data: and scheme-less sources, and the type written as `url`. Every entity has a known format.
+    assert.deepEqual(withheldOther.sort(), ['sourceRaw', 'sourceRaw', 'sourceRaw', 'typeRaw']);
   });
 
   test('searching for the injections finds the findings', async () => {
