@@ -83,12 +83,14 @@ interface PreparedQuery {
   qn: string;
   qnLength: number;
   caseId: string | null;
+  // The query as a lowercase source id (`10618`, `f10618` -> `f-10618`), or null when it isn't one.
+  sourceId: string | null;
   tsq: string | null;
   phraseTsq: string | null;
   words: { tsq: string; terms: string[] }[];
 }
 
-const EMPTY_QUERY: PreparedQuery = { qn: '', qnLength: 0, caseId: null, tsq: null, phraseTsq: null, words: [] };
+const EMPTY_QUERY: PreparedQuery = { qn: '', qnLength: 0, caseId: null, sourceId: null, tsq: null, phraseTsq: null, words: [] };
 
 async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<PreparedQuery> {
   if (query.text === '') return EMPTY_QUERY;
@@ -96,6 +98,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
     qn: string;
     qn_length: number;
     case_id: string | null;
+    source_id: string | null;
     tsq: string | null;
     phrase_tsq: string | null;
     words: { tsq: string; terms: string[] }[];
@@ -103,6 +106,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
     `SELECT lower(f_unaccent($1::text)) AS qn,
             length(lower(f_unaccent($1::text)))::int AS qn_length,
             'C-' || substring(lower($1::text) FROM '^c-?(\\d+)$') AS case_id,
+            'f-' || substring(lower($1::text) FROM '^(?:f-?)?(\\d+)$') AS source_id,
             search_tsquery($2::text[], $3::text[])::text AS tsq,
             search_tsquery('{}', $3::text[])::text AS phrase_tsq,
             coalesce((
@@ -119,6 +123,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
     qn: row.qn,
     qnLength: row.qn_length,
     caseId: row.case_id,
+    sourceId: row.source_id,
     tsq: row.tsq,
     phraseTsq: row.phrase_tsq,
     words: row.words,
@@ -154,16 +159,20 @@ interface MatchSql {
 // Every way a row can match, each one readable through an index, so a search only reads the
 // rows that match: the GIN index on tsv, trigram indexes for pieces of the entity and the notes,
 // btree indexes for the exact entity and the start of the source id.
-// The source id is matched by its start, so `F-1040` lists F-10400 to F-10409 while typing.
+// The source id is matched by its start, so `F-1040` lists F-10400 to F-10409 while typing. The
+// `F-` can be left out, like the `C-` of a case: `10618` finds F-10618. A bare number needs three
+// digits before it matches as a start, so `1` doesn't list every finding.
 // A case id only matches whole; the case filter is for browsing.
 // Words are also matched one by one: each word by full text or as a piece of the notes, so
 // `phishing kampaania` finds `õngitsuskampaanias`, a compound the stemmer keeps as one word.
 // The conditions use the parameters directly rather than a CTE column, so that the planner
 // sees them as constants and can use the trigram and prefix indexes.
 function strictMatches(prepared: PreparedQuery, params: Params): MatchSql[] {
-  const { qn, qnLength, caseId, tsq, phraseTsq, words } = prepared;
+  const { qn, qnLength, caseId, sourceId, tsq, phraseTsq, words } = prepared;
   if (qn === '') return STRICT_FLAGS.map((flag) => ({ flag, condition: null }));
   const value = params.add(qn);
+  const id = sourceId ? params.add(sourceId) : value;
+  const asStart = sourceId ? sourceId.length >= (/^\d/.test(qn) ? 5 : 3) : qnLength >= 3;
   const piece = `'%' || like_escape(${value}) || '%'`;
 
   const wordConditions = words.map((word) => {
@@ -176,7 +185,7 @@ function strictMatches(prepared: PreparedQuery, params: Params): MatchSql[] {
   const caseValue = caseId ? params.add(caseId) : null;
   return [
     { flag: 'm_exact', condition: `f.entity_norm = ${value}` },
-    { flag: 'm_source_id', condition: qnLength >= 3 ? `lower(f.source_id) LIKE like_escape(${value}) || '%'` : null },
+    { flag: 'm_source_id', condition: asStart ? `lower(f.source_id) LIKE like_escape(${id}) || '%'` : `lower(f.source_id) = ${id}` },
     {
       flag: 'm_case',
       condition: caseValue && `EXISTS (SELECT 1 FROM finding_cases fc WHERE fc.finding_id = f.id AND fc.case_id = ${caseValue})`,
@@ -273,7 +282,7 @@ function foundMatches(criteria: SearchCriteria, prepared: PreparedQuery, params:
 // Fuzzy matches only appear on their own, ranked by similarity. Newest first breaks ties.
 const SCORE = `(
   m_exact::int * 100
-  + CASE WHEN lower(source_id) = qn THEN 100 WHEN m_source_id THEN 20 ELSE 0 END
+  + CASE WHEN lower(source_id) = sid THEN 100 WHEN m_source_id THEN 20 ELSE 0 END
   + m_case::int * 100
   + m_entity_sub::int * 20
   + CASE WHEN m_text THEN ts_rank_cd(tsv, tsq) * 10 ELSE 0 END
@@ -314,6 +323,7 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
   const params = new Params();
   const found = foundMatches(criteria, prepared, params);
   const qn = params.add(prepared.qn);
+  const sid = params.add(prepared.sourceId ?? prepared.qn);
   const tsq = params.add(prepared.tsq);
   const terms = params.add(prepared.words.flatMap((word) => word.terms));
   const typeFilter = criteria.filters.types?.length
@@ -329,7 +339,7 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
   // group, the original when it ties.
   const pageSql = `
     WITH ${found.cte},
-    p AS (SELECT ${qn}::text AS qn, ${tsq}::tsquery AS tsq),
+    p AS (SELECT ${qn}::text AS qn, ${sid}::text AS sid, ${tsq}::tsquery AS tsq),
     matched AS (
       SELECT f.*, p.*,
         ${found.flags}

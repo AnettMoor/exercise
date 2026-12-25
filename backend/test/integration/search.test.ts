@@ -206,6 +206,14 @@ test('a finding shows its copies with the fields that differ, and related sighti
   assert.deepEqual(detail?.related.map((f) => f.sourceId), ['F-6']);
 });
 
+test('a source id can be searched without its F-, like a case id without its C-', async () => {
+  for (const query of ['3', 'f3', 'F-3']) {
+    const page = await search(query);
+    assert.equal(page.items[0]?.finding.sourceId, 'F-3', query);
+    assert.ok(page.items[0]?.matchedBy.includes('source_id'), query);
+  }
+});
+
 test('lookup by source id', async () => {
   assert.deepEqual((await findBySourceId(repository, 'F-3')).map((f) => f.entity), ['Öökull']);
   assert.deepEqual(await findBySourceId(repository, 'F-999'), []);

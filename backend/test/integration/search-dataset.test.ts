@@ -112,6 +112,26 @@ describe('search on the real dataset', { skip }, () => {
     assert.ok(short.items.every((h) => !h.matchedBy.includes('source_id')));
   });
 
+  test('source id without the F-: the number alone or with f finds the same records', async () => {
+    for (const query of ['10618', 'f10618', 'F10618', 'f-10618']) {
+      const page = await search(query);
+      const byId = page.items.filter((h) => h.matchedBy.includes('source_id'));
+      assert.deepEqual(byId.map((h) => h.finding.sourceId), ['F-10618'], query);
+      assert.equal(page.items[0]?.finding.sourceId, 'F-10618', query);
+    }
+
+    const typing = await search('1040');
+    const byId = typing.items.filter((h) => h.matchedBy.includes('source_id'));
+    assert.equal(byId.length, 11);
+    assert.ok(byId.every((h) => h.finding.sourceId.startsWith('F-1040')));
+
+    // Fewer than three digits only match a whole id, so a short number doesn't list every finding.
+    for (const query of ['1', '10']) {
+      const page = await search(query);
+      assert.ok(page.items.every((h) => !h.matchedBy.includes('source_id')), query);
+    }
+  });
+
   test('case id: whole id in any spelling, the same records as the case filter', async () => {
     const filtered = await search('', { filters: { caseId: 'C-104' } });
     assert.equal(filtered.total, 28);
