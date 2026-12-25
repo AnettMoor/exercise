@@ -7,7 +7,6 @@ export interface ImportReport extends SaveResult {
   declaredCount: number | null;
   total: number;
   identical: number; // byte-for-byte repeats within the source, stored once
-  issues: IssueCounts;
 }
 
 export interface ImportDeps {
@@ -39,7 +38,6 @@ export async function importFindings({ source, repository, now = () => new Date(
     declaredCount: data.declaredCount,
     total: data.records.length,
     identical: data.records.length - findings.length,
-    issues: result.sharedSourceIds > 0 ? { ...issues, duplicate_source_id: result.sharedSourceIds } : issues,
     ...result,
   };
 }

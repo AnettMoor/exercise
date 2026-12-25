@@ -23,6 +23,7 @@ const findingColumns = (t: string) => `
   ${t}.duplicate_of, ${t}.ingested_at,
   ARRAY(SELECT fc.case_id FROM finding_cases fc WHERE fc.finding_id = ${t}.id ORDER BY fc.case_id) AS case_ids`;
 const FINDING_COLUMNS = findingColumns('f');
+const STORED_COLUMNS = `${FINDING_COLUMNS}, f.raw, f.exact_key, f.dedup_key`;
 
 interface FindingRow {
   id: string;
@@ -439,7 +440,7 @@ function toStored(row: StoredRow): StoredFinding {
 
 export async function getById(pool: pg.Pool, id: string): Promise<StoredFinding | null> {
   const { rows } = await pool.query<StoredRow>(
-    `SELECT ${FINDING_COLUMNS}, f.raw, f.exact_key, f.dedup_key FROM findings f WHERE f.id = $1`,
+    `SELECT ${STORED_COLUMNS} FROM findings f WHERE f.id = $1`,
     [id],
   );
   return rows[0] ? toStored(rows[0]) : null;
@@ -447,7 +448,7 @@ export async function getById(pool: pg.Pool, id: string): Promise<StoredFinding 
 
 export async function getCopyGroup(pool: pg.Pool, dedupKey: string): Promise<StoredFinding[]> {
   const { rows } = await pool.query<StoredRow>(
-    `SELECT ${FINDING_COLUMNS}, f.raw, f.exact_key, f.dedup_key FROM findings f
+    `SELECT ${STORED_COLUMNS} FROM findings f
      WHERE f.dedup_key = $1 ORDER BY f.duplicate_of NULLS FIRST, f.source_id, f.id`,
     [dedupKey],
   );

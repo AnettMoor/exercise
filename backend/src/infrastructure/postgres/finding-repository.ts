@@ -10,10 +10,10 @@ import type {
 } from '../../application/ports.js';
 import type { CleanFinding, Finding } from '../../domain/finding.js';
 import * as queries from './finding-queries.js';
+import { LOCK_KEYS } from './lock-keys.js';
+import { withTransaction } from './transaction.js';
 
 const BATCH_SIZE = 500;
-// Keeps two imports from interleaving.
-const IMPORT_LOCK_KEY = 4_217_004;
 
 // Rows travel as one jsonb parameter per batch, so the statement has one parameter
 // however many rows it holds (Postgres allows at most 65535 per statement).
@@ -72,12 +72,8 @@ export class PostgresFindingRepository implements FindingRepository {
     this.#pool = pool;
   }
 
-  async saveImport(findings: CleanFinding[], run: ImportRun): Promise<SaveResult> {
-    const client = await this.#pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock($1)', [IMPORT_LOCK_KEY]);
-
+  saveImport(findings: CleanFinding[], run: ImportRun): Promise<SaveResult> {
+    return withTransaction(this.#pool, LOCK_KEYS.import, async (client) => {
       const { rows: [runRow] } = await client.query<{ id: string }>(
         'INSERT INTO ingest_runs (file, started_at) VALUES ($1, $2) RETURNING id',
         [run.location, run.startedAt],
@@ -112,21 +108,15 @@ export class PostgresFindingRepository implements FindingRepository {
       const copies = counts?.copies ?? 0;
       const sharedSourceIds = counts?.shared ?? 0;
 
-      const issueCounts = sharedSourceIds > 0 ? { ...run.issueCounts, duplicate_source_id: sharedSourceIds } : run.issueCounts;
+      const issues = sharedSourceIds > 0 ? { ...run.issueCounts, duplicate_source_id: sharedSourceIds } : run.issueCounts;
       await client.query(
         `UPDATE ingest_runs SET finished_at = now(), total = $2, inserted = $3, updated = $4, issues = $5
          WHERE id = $1`,
-        [runId, findings.length, inserted, updated, JSON.stringify(issueCounts)],
+        [runId, findings.length, inserted, updated, JSON.stringify(issues)],
       );
 
-      await client.query('COMMIT');
-      return { inserted, updated, unchanged: findings.length - inserted - updated, copies, sharedSourceIds };
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+      return { inserted, updated, unchanged: findings.length - inserted - updated, copies, sharedSourceIds, issues };
+    });
   }
 
   search(criteria: SearchCriteria): Promise<SearchPage> {

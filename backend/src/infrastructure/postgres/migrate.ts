@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type pg from 'pg';
 import { sha256 } from '../../domain/normalize/hash.js';
+import { LOCK_KEYS } from './lock-keys.js';
 
 export interface Migration {
   version: string;
@@ -10,8 +11,6 @@ export interface Migration {
 }
 
 const FILE_PATTERN = /^(\d{3})_[a-z0-9_]+\.sql$/;
-// Arbitrary key that keeps two migrate runs (e.g. two containers) from applying at the same time.
-const LOCK_KEY = 4_217_003;
 
 export async function readMigrations(dir: string): Promise<Migration[]> {
   const files = (await readdir(dir)).filter((file) => file.endsWith('.sql')).sort();
@@ -32,7 +31,7 @@ export async function readMigrations(dir: string): Promise<Migration[]> {
 export async function migrate(pool: pg.Pool, migrations: Migration[]): Promise<string[]> {
   const client = await pool.connect();
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [LOCK_KEY]);
+    await client.query('SELECT pg_advisory_lock($1)', [LOCK_KEYS.migrate]);
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version    text PRIMARY KEY,
@@ -74,7 +73,7 @@ export async function migrate(pool: pg.Pool, migrations: Migration[]): Promise<s
     }
     return done;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]).catch(() => {});
+    await client.query('SELECT pg_advisory_unlock($1)', [LOCK_KEYS.migrate]).catch(() => {});
     client.release();
   }
 }

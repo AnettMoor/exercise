@@ -106,6 +106,7 @@ test('a copy in a later file is linked to the row from the earlier import (issue
 test('an id reused in a later file flags both rows', async () => {
   const report = await ingest([{ ...second, entity: 'tundra-ember.test', type: 'domain', caseId: 'C-116' }]);
   assert.equal(report.sharedSourceIds, 1);
+  assert.equal(report.issues.duplicate_source_id, 1);
   const rows = await row('F-10906');
   assert.equal(rows.length, 2);
   for (const stored of rows) assert.ok(stored.issues.includes('duplicate_source_id'));

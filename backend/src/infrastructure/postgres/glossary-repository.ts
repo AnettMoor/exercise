@@ -1,9 +1,8 @@
 import type pg from 'pg';
 import type { GlossaryRepository, GlossaryResult, GlossaryTerm } from '../../application/ports.js';
 import type { GlossaryConcept } from '../../domain/glossary.js';
-
-// Keeps two glossary imports from interleaving.
-const GLOSSARY_LOCK_KEY = 4_217_005;
+import { LOCK_KEYS } from './lock-keys.js';
+import { withTransaction } from './transaction.js';
 
 // All terms travel as one jsonb parameter. Concepts are numbered by their position in the file.
 const INPUT = `jsonb_to_recordset($1::jsonb) AS r(concept int, lang text, term text)`;
@@ -15,17 +14,13 @@ export class PostgresGlossaryRepository implements GlossaryRepository {
     this.#pool = pool;
   }
 
-  async replaceGlossary(concepts: GlossaryConcept[]): Promise<GlossaryResult> {
+  replaceGlossary(concepts: GlossaryConcept[]): Promise<GlossaryResult> {
     const rows = concepts.flatMap((concept, index) =>
       Object.entries(concept).flatMap(([lang, terms]) => terms.map((term) => ({ concept: index + 1, lang, term }))),
     );
     const input = JSON.stringify(rows);
 
-    const client = await this.#pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock($1)', [GLOSSARY_LOCK_KEY]);
-
+    return withTransaction(this.#pool, LOCK_KEYS.glossary, async (client) => {
       const unknown = await client.query<{ lang: string }>(
         `SELECT DISTINCT r.lang FROM ${INPUT}
          WHERE NOT EXISTS (SELECT 1 FROM glossary_languages l WHERE l.code = r.lang) ORDER BY r.lang`,
@@ -61,18 +56,12 @@ export class PostgresGlossaryRepository implements GlossaryRepository {
         [input],
       );
 
-      await client.query('COMMIT');
       return {
         concepts: concepts.length - incomplete.rows.length,
         terms: inserted.rowCount ?? 0,
         skipped: skipped.rows,
         incomplete: incomplete.rows.map((r) => r.concept),
       };
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 }

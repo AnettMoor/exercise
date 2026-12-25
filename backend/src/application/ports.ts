@@ -27,6 +27,7 @@ export interface SaveResult {
   unchanged: number;
   copies: number; // imported rows that are copies of an earlier row
   sharedSourceIds: number; // imported rows whose source id is used by another row
+  issues: IssueCounts; // the run's issue counts with duplicate_source_id added
 }
 
 export interface SearchFilters {

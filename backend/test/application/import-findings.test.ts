@@ -27,7 +27,7 @@ class FakeRepository implements Pick<FindingRepository, 'saveImport'> {
   async saveImport(findings: CleanFinding[], run: ImportRun): Promise<SaveResult> {
     this.saved = findings;
     this.run = run;
-    return { inserted: findings.length, updated: 0, unchanged: 0, copies: 0, sharedSourceIds: 0, ...this.result };
+    return { inserted: findings.length, updated: 0, unchanged: 0, copies: 0, sharedSourceIds: 0, issues: run.issueCounts, ...this.result };
   }
 }
 
@@ -54,9 +54,9 @@ test('the same id with different content is kept twice', async () => {
   assert.equal(repository.saved.length, 2);
 });
 
-test('issue counts come from the cleaned records plus the repository', async () => {
+test('issue counts from the cleaned records go to the repository, which reports the final counts', async () => {
   const repository = new FakeRepository();
-  repository.result = { sharedSourceIds: 2 };
+  repository.result = { issues: { missing_case: 2, missing_notes: 1, duplicate_source_id: 2 } };
   const report = await importFindings({
     source: source([record('F-1', { caseId: null }), record('F-2', { notes: null, caseId: null })]),
     repository,
