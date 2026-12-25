@@ -23,6 +23,10 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
   return body as T;
 }
 
+export function findingPath(id: string): string {
+  return `/api/findings/${encodeURIComponent(id)}`;
+}
+
 // The findings to pick from when a finding link used a source id that several findings share.
 export function ambiguousChoices(error: Error | undefined): FindingDto[] | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;

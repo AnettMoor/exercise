@@ -2,8 +2,15 @@ import type { FindingType, IssueFlag, Language, MatchKind, SearchSort, SearchVie
 
 // 2026-09-10T11:11:30Z -> 2026-09-10 11:11:30Z
 export function formatTime(iso: string | null): string {
-  return iso ? iso.replace('T', ' ') : '';
+  return iso ? iso.replace('T', ' ') : 'no time';
 }
+
+export function formatCases(caseIds: string[]): string {
+  return caseIds.length ? caseIds.join(', ') : 'no case';
+}
+
+export const NO_ENTITY = '(no entity)';
+export const NO_SOURCE = 'no source';
 
 export const TYPE_LABELS: Record<FindingType, string> = {
   domain: 'domain',

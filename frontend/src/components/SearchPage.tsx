@@ -4,6 +4,7 @@ import { useApi } from '../lib/api';
 import { SORT_LABELS } from '../lib/format';
 import { navigate } from '../lib/navigation';
 import { PAGE_SIZE, parseHash, searchHash, searchPath, type SearchState } from '../lib/route';
+import { ErrorBox } from './ErrorBox';
 import { Filters } from './Filters';
 import { Pagination } from './Pagination';
 import { ResultItem } from './ResultItem';
@@ -60,6 +61,8 @@ export function SearchPage({ state }: { state: SearchState }) {
             aria-label="Search findings"
             placeholder="Search entities and notes: an IP, domain, email, name or words"
             value={text}
+            // Keeps typing near the server's 200 character limit. The server counts after
+            // collapsing spaces and removing hidden characters, so the two can differ slightly.
             maxLength={200}
             autoFocus
             onChange={(e) => {
@@ -85,14 +88,7 @@ export function SearchPage({ state }: { state: SearchState }) {
           {search.loading && data && <span className="muted"> updating...</span>}
         </p>
 
-        {search.error && (
-          <div className="error" role="alert">
-            Search failed: {search.error.message}{' '}
-            <button type="button" className="small" onClick={search.retry}>
-              Try again
-            </button>
-          </div>
-        )}
+        {search.error && <ErrorBox onRetry={search.retry}>Search failed: {search.error.message}</ErrorBox>}
 
         {data && data.items.length > 0 && (
           <ol className={`result-list${search.loading ? ' stale' : ''}`}>

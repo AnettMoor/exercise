@@ -1,17 +1,18 @@
 import { useEffect } from 'react';
 import type { FindingDetailResponse, FindingDto } from '@findings/types';
-import { ambiguousChoices, ApiError, useApi } from '../lib/api';
-import { formatTime, LANGUAGE_LABELS } from '../lib/format';
+import { ambiguousChoices, ApiError, findingPath, useApi } from '../lib/api';
+import { formatCases, formatTime, LANGUAGE_LABELS, NO_ENTITY, NO_SOURCE } from '../lib/format';
 import { navigate } from '../lib/navigation';
 import { findingHash } from '../lib/route';
 import { IssueList, TypeBadge } from './Badges';
 import { Copies } from './Copies';
 import { CopyButton } from './CopyButton';
+import { ErrorBox } from './ErrorBox';
 import { InternalLink } from './InternalLink';
 import { Source } from './Source';
 
 export function FindingDetail({ id, backTo }: { id: string; backTo: string }) {
-  const { data, error, loading, retry } = useApi<FindingDetailResponse>(`/api/findings/${encodeURIComponent(id)}`);
+  const { data, error, loading, retry } = useApi<FindingDetailResponse>(findingPath(id));
   const current = data?.finding.id === id ? data : undefined;
   const choices = ambiguousChoices(error);
   // A link by source id (#/f/F-10578) that names one finding: switch to that finding's own link.
@@ -26,18 +27,14 @@ export function FindingDetail({ id, backTo }: { id: string; backTo: string }) {
       <InternalLink to={backTo}>Back to results</InternalLink>
       {choices && <Choices sourceId={id} choices={choices} />}
       {error && !choices && (
-        <div className="error" role="alert">
+        // A 4xx won't change on a retry, so only other failures offer one.
+        <ErrorBox onRetry={error instanceof ApiError && error.status < 500 ? undefined : retry}>
           {error instanceof ApiError && error.status === 404
             ? 'This finding does not exist.'
             : error instanceof ApiError && error.status === 400
               ? 'This is not a valid finding link.'
               : `Could not load the finding: ${error.message}`}
-          {!(error instanceof ApiError && error.status < 500) && (
-            <button type="button" className="small" onClick={retry}>
-              Try again
-            </button>
-          )}
-        </div>
+        </ErrorBox>
       )}
       {!error && (loading || !current) && <p className="muted">Loading...</p>}
       {!error && current && <Detail data={current} />}
@@ -56,10 +53,10 @@ function Choices({ sourceId, choices }: { sourceId: string; choices: FindingDto[
           <li key={f.id}>
             <TypeBadge finding={f} />{' '}
             <InternalLink to={findingHash(f.id)} className="entity">
-              {f.entity || '(no entity)'}
+              {f.entity || NO_ENTITY}
             </InternalLink>{' '}
             <span className="muted">
-              {formatTime(f.observedAt) || 'no time'}, {f.caseIds.join(', ') || 'no case'}, {f.sourceLabel ?? 'no source'}
+              {formatTime(f.observedAt)}, {formatCases(f.caseIds)}, {f.sourceLabel ?? NO_SOURCE}
             </span>
           </li>
         ))}
@@ -73,7 +70,7 @@ export function Detail({ data }: { data: FindingDetailResponse }) {
   return (
     <>
       <h2>
-        <TypeBadge finding={finding} /> <span className="entity">{finding.entity || '(no entity)'}</span>{' '}
+        <TypeBadge finding={finding} /> <span className="entity">{finding.entity || NO_ENTITY}</span>{' '}
         {finding.entity && <CopyButton value={finding.entity} />}
       </h2>
 
@@ -82,10 +79,10 @@ export function Detail({ data }: { data: FindingDetailResponse }) {
 
       <dl className="fields">
         <dt>Cases</dt>
-        <dd>{finding.caseIds.length ? finding.caseIds.join(', ') : 'none'}</dd>
+        <dd>{formatCases(finding.caseIds)}</dd>
         <dt>Observed</dt>
         <dd>
-          {finding.observedAt ? formatTime(finding.observedAt) : 'unknown'}
+          {formatTime(finding.observedAt)}
           {finding.observedRaw && finding.observedRaw !== finding.observedAt && (
             <span className="muted"> (in the data: {finding.observedRaw})</span>
           )}
@@ -129,9 +126,9 @@ export function Detail({ data }: { data: FindingDetailResponse }) {
         <ul className="related">
           {data.related.map((f) => (
             <li key={f.id}>
-              <InternalLink to={findingHash(f.id)}>{formatTime(f.observedAt) || 'no time'}</InternalLink>{' '}
+              <InternalLink to={findingHash(f.id)}>{formatTime(f.observedAt)}</InternalLink>{' '}
               <span className="muted">
-                {f.caseIds.join(', ') || 'no case'}, {f.sourceLabel ?? 'no source'}
+                {formatCases(f.caseIds)}, {f.sourceLabel ?? NO_SOURCE}
               </span>{' '}
               {f.notes}
             </li>
