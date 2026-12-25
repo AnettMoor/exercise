@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type pg from 'pg';
+import { sha256 } from '../../domain/normalize/hash.js';
 
 export interface Migration {
   version: string;
@@ -21,7 +21,7 @@ export async function readMigrations(dir: string): Promise<Migration[]> {
       throw new Error(`Migration file name must look like 001_name.sql: ${file}`);
     }
     const sql = await readFile(path.join(dir, file), 'utf8');
-    const checksum = createHash('sha256').update(sql).digest('hex');
+    const checksum = sha256(sql);
     migrations.push({ version: file.replace(/\.sql$/, ''), sql, checksum });
   }
   return migrations;

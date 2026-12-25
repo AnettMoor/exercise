@@ -4,6 +4,7 @@ import type { CaseDto, FindingDto, SearchHitDto } from '@findings/types';
 import type { CaseSummary, SearchHit } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
 import { defangSourceUrl, defangUrl } from '../../domain/normalize/defang.js';
+import { isRecord } from '../../domain/values.js';
 
 // 2026-09-10T11:11:30Z; milliseconds only when the source had them.
 export function zulu(date: Date): string {
@@ -48,7 +49,6 @@ export function toCaseDto(summary: CaseSummary): CaseDto {
 
 // The source record as it was, except its sourceUrl, which is defanged like everywhere else.
 export function defangRaw(raw: unknown): unknown {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !('sourceUrl' in raw)) return raw;
-  const { sourceUrl } = raw;
-  return typeof sourceUrl === 'string' ? { ...raw, sourceUrl: defangUrl(sourceUrl) } : raw;
+  if (!isRecord(raw) || typeof raw['sourceUrl'] !== 'string') return raw;
+  return { ...raw, sourceUrl: defangUrl(raw['sourceUrl']) };
 }

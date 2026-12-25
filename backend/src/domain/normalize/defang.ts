@@ -1,4 +1,5 @@
 import type { Range } from '../finding.js';
+import { isHttpUrl } from './source-url.js';
 
 // Breaks a URL so chat clients, editors and Markdown don't turn it into a live link or image:
 // https://chat.example/1 -> hxxps[://]chat[.]example/1. A protocol-relative `//host` and the
@@ -24,7 +25,7 @@ export function defangSourceUrl(value: string): string {
   } catch {
     return defangUrl(value);
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return defangUrl(value);
+  if (!isHttpUrl(url)) return defangUrl(value);
   const rest = url.href.slice(url.protocol.length + 2);
   // Every `(` is written `[(]`, so a `]` is never followed by one, as in a Markdown link.
   return `hxxp${url.protocol === 'https:' ? 's' : ''}[://]${rest.replace(/\[|\.|:\/\/|\/\/|\(/g, (token) => `[${token}]`)}`;

@@ -1,4 +1,4 @@
-import { removeHiddenCharacters } from '../normalize/text.js';
+import { collapseSpaces, removeHiddenCharacters } from '../normalize/text.js';
 
 export const MAX_QUERY_LENGTH = 200;
 export const MAX_WORDS = 10;
@@ -11,7 +11,7 @@ export interface ParsedQuery {
 }
 
 function tokenize(input: string): ParsedQuery {
-  const text = removeHiddenCharacters(input.normalize('NFC')).text.replace(/\s+/g, ' ').trim();
+  const text = collapseSpaces(removeHiddenCharacters(input.normalize('NFC')).text);
 
   const phrases: string[] = [];
   const rest = text.replace(/"([^"]*)"/g, (_, phrase: string) => {

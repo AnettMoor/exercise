@@ -1,3 +1,6 @@
+import { collapseSpaces } from './normalize/text.js';
+import { isRecord } from './values.js';
+
 // A glossary concept: its terms per language code, e.g. { et: ['rünnak', 'intsident'], en: ['incident'] }.
 // Terms of the same concept in different languages translate to each other.
 export type GlossaryConcept = Record<string, string[]>;
@@ -18,7 +21,7 @@ export function parseGlossary(data: unknown): GlossaryConcept[] {
   const concepts: GlossaryConcept[] = [];
   list.forEach((item: unknown, index) => {
     const where = `concept ${index + 1}`;
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+    if (!isRecord(item)) {
       errors.push(`${where}: must be an object of language code to terms`);
       return;
     }
@@ -31,7 +34,7 @@ export function parseGlossary(data: unknown): GlossaryConcept[] {
       }
       const cleaned = new Set<string>();
       for (const term of terms) {
-        const text = typeof term === 'string' ? term.trim().replace(/\s+/g, ' ') : '';
+        const text = typeof term === 'string' ? collapseSpaces(term) : '';
         if (TERM.test(text)) cleaned.add(text);
         else errors.push(`${where}: ${JSON.stringify(term)} is not a term (letters and digits, separated by spaces or hyphens)`);
       }

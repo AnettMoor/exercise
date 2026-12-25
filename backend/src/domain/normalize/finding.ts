@@ -1,5 +1,6 @@
 import type { CleanFinding } from '../finding.js';
 import type { IssueFlag } from '../issues.js';
+import { isRecord } from '../values.js';
 import { parseCaseIds } from './case-id.js';
 import { displayEntity, trimEntity } from './entity.js';
 import { canonicalJson, findingId, sha256 } from './hash.js';
@@ -7,13 +8,9 @@ import { describeInstructions } from './instructions.js';
 import { detectLanguage } from './language.js';
 import { cleanNotes } from './notes.js';
 import { parseSource } from './source-url.js';
-import { rawText } from './text.js';
+import { collapseSpaces, rawText } from './text.js';
 import { parseTimestamp } from './timestamp.js';
 import { resolveType } from './type.js';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 // Never throws and never drops a record: whatever is wrong ends up in `issues`.
 export function cleanFinding(raw: unknown): CleanFinding {
@@ -57,7 +54,7 @@ export function cleanFinding(raw: unknown): CleanFinding {
       source.canonical ?? '',
       time.observedAt?.toISOString() ?? time.observedRaw ?? '',
       [...cases.caseIds].sort(),
-      notes.notes?.toLowerCase().replace(/\s+/g, ' ').trim() ?? '',
+      collapseSpaces(notes.notes?.toLowerCase() ?? ''),
     ]),
     type: typed.type,
     typeRaw,

@@ -1,3 +1,5 @@
+import { collapseSpaces } from './normalize/text.js';
+
 // The closed vocabulary agents get instead of note text. Notes are written by the sources, so
 // none of their text goes to an MCP client: a note made only of the sentences below becomes
 // their tags, and any other note is withheld. This doesn't depend on recognising an injection,
@@ -62,14 +64,14 @@ const ABOUT_ENTITY: [(entity: string) => string, NoteTag][] = [
 // Lowercase, one kind of quote and dash, single spaces, and a final period added when it is
 // missing, so these differences never decide whether a note matches.
 function normalize(text: string): string {
-  const flat = text
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[‘’‚‛′]/g, "'")
-    .replace(/[“”„‟″]/g, '"')
-    .replace(/[‐-―−]/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const flat = collapseSpaces(
+    text
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/[‘’‚‛′]/g, "'")
+      .replace(/[“”„‟″]/g, '"')
+      .replace(/[‐-―−]/g, '-'),
+  );
   return flat === '' || flat.endsWith('.') ? flat : `${flat}.`;
 }
 

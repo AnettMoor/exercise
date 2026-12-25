@@ -9,6 +9,7 @@ import type { CaseList, SearchPage } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';
+import { isHttpUrl } from '../../domain/normalize/source-url.js';
 import { declaredType, hasEntityFormat, typeFromFormat } from '../../domain/normalize/type.js';
 import { noteTags } from '../../domain/note-tags.js';
 import { toCaseDto, toFindingDto } from '../http/dto.js';
@@ -55,7 +56,7 @@ function isPlainUrl(raw: string | null): boolean {
   if (value.length > MAX_SOURCE_URL) return false;
   try {
     const url = new URL(value);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && url.href === value;
+    return isHttpUrl(url) && url.href === value;
   } catch {
     return false;
   }

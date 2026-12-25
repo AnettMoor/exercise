@@ -3,6 +3,7 @@
 // body, never a stream. Written by hand rather than with the SDK (README: MCP).
 import express from 'express';
 import type { FindingRepository } from '../../application/ports.js';
+import { isRecord } from '../../domain/values.js';
 import { createRateLimiter, type RateLimiter } from './rate-limit.js';
 import { toolError } from './results.js';
 import { callTool, TOOL_LIST } from './tools.js';
@@ -44,9 +45,6 @@ class McpError extends Error {
   }
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function sendError(res: express.Response, id: Id, error: McpError): void {
   const body = { code: error.code, message: error.message, ...(error.data === undefined ? {} : { data: error.data }) };
   res.status(error.status).json({ jsonrpc: '2.0', id, error: body });
@@ -79,7 +77,7 @@ function checkVersionAndHeaders(req: express.Request, method: string, params: Re
   }
 
   const meta = params['_meta'];
-  if (!isObject(meta) || typeof meta[META_VERSION] !== 'string' || !isObject(meta[META_CAPABILITIES])) {
+  if (!isRecord(meta) || typeof meta[META_VERSION] !== 'string' || !isRecord(meta[META_CAPABILITIES])) {
     throw new McpError(400, INVALID_PARAMS, `params._meta must contain ${META_VERSION} and ${META_CAPABILITIES}`);
   }
   if (meta[META_VERSION] !== headerVersion) {
@@ -104,7 +102,7 @@ async function dispatch(
     case 'tools/call': {
       const { name, arguments: args } = params;
       if (typeof name !== 'string') throw new McpError(400, INVALID_PARAMS, 'params.name must be a string');
-      if (args !== undefined && !isObject(args)) throw new McpError(400, INVALID_PARAMS, 'params.arguments must be an object');
+      if (args !== undefined && !isRecord(args)) throw new McpError(400, INVALID_PARAMS, 'params.arguments must be an object');
       // Logged for security auditing, like the REST query string.
       log.info({ mcpTool: name, arguments: args }, 'mcp tool call');
       // The spec requires a rate limit on tool calls. Over it, the agent gets a tool error it can
@@ -153,12 +151,12 @@ export function mcpRouter(repository: FindingRepository, allowedOrigins: string[
 
   router.post('/', express.json({ limit: '64kb' }), async (req, res) => {
     const message: unknown = req.body;
-    if (!isObject(message) || message['jsonrpc'] !== '2.0' || typeof message['method'] !== 'string') {
+    if (!isRecord(message) || message['jsonrpc'] !== '2.0' || typeof message['method'] !== 'string') {
       sendError(res, null, new McpError(400, INVALID_REQUEST, 'Expected a single JSON-RPC 2.0 request'));
       return;
     }
     const method = message['method'];
-    const params = isObject(message['params']) ? message['params'] : {};
+    const params = isRecord(message['params']) ? message['params'] : {};
 
     // Notifications get no answer. This revision defines none that the server needs to act on.
     if (!('id' in message)) {
