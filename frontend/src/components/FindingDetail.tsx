@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { FindingDetailResponse, FindingDto } from '@findings/types';
 import { ambiguousChoices, ApiError, useApi } from '../lib/api';
-import { formatTime } from '../lib/format';
+import { formatTime, LANGUAGE_LABELS } from '../lib/format';
 import { navigate } from '../lib/navigation';
 import { findingHash } from '../lib/route';
 import { IssueList, TypeBadge } from './Badges';
@@ -97,7 +97,7 @@ export function Detail({ data }: { data: FindingDetailResponse }) {
         <dt>Type in the data</dt>
         <dd>{finding.typeRaw || '(none)'}</dd>
         <dt>Language</dt>
-        <dd>{{ et: 'Estonian', en: 'English', unknown: 'unknown' }[finding.lang]}</dd>
+        <dd>{LANGUAGE_LABELS[finding.lang]}</dd>
         <dt>Source id</dt>
         <dd>{finding.sourceId || '(none)'}</dd>
         <dt>Record id</dt>

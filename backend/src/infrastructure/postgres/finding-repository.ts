@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type {
-  CaseSummary,
+  CaseList,
   FindingRepository,
   ImportRun,
   SaveResult,
@@ -149,7 +149,7 @@ export class PostgresFindingRepository implements FindingRepository {
     return queries.findBySourceId(this.#pool, sourceId);
   }
 
-  listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
+  listCases(): Promise<CaseList> {
     return queries.listCases(this.#pool);
   }
 

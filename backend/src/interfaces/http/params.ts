@@ -1,6 +1,7 @@
 // Query parameter validation. Unknown parameters are rejected, so a typo like `types=ip`
 // gives a 400 instead of being silently ignored.
 import { z } from 'zod';
+import { SEARCH_SORTS, SEARCH_VIEWS } from '../../application/ports.js';
 import { DEFAULT_LIMIT, MAX_LIMIT, type SearchRequest } from '../../application/search-findings.js';
 import { FINDING_TYPES } from '../../domain/finding.js';
 import { ISSUE_FLAGS } from '../../domain/issues.js';
@@ -57,8 +58,8 @@ export const searchParams = z
     to: instant(true).optional(),
     hasIssues: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
     issue: z.enum(ISSUE_FLAGS).optional(),
-    view: z.enum(['all', 'unique']).optional(),
-    sort: z.enum(['relevance', 'newest', 'oldest']).optional(),
+    view: z.enum(SEARCH_VIEWS).optional(),
+    sort: z.enum(SEARCH_SORTS).optional(),
     limit: integer(1, MAX_LIMIT).default(DEFAULT_LIMIT),
     offset: integer(0, MAX_OFFSET).default(0),
   })

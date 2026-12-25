@@ -1,13 +1,13 @@
 import type pg from 'pg';
 import type {
-  CaseSummary,
+  CaseList,
   MatchKind,
   SearchCriteria,
   SearchHit,
   SearchPage,
   StoredFinding,
 } from '../../application/ports.js';
-import type { Finding, FindingType, Language, Range } from '../../domain/finding.js';
+import type { Finding, FindingType, Language, Range, TypeCounts } from '../../domain/finding.js';
 import type { IssueFlag } from '../../domain/issues.js';
 import { mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
 import type { ParsedQuery } from '../../domain/search/query.js';
@@ -382,7 +382,7 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
     pool.query<{ type: FindingType; count: number }>(facetSql, facetParams.values),
   ]);
 
-  const typeCounts: Partial<Record<FindingType, number>> = {};
+  const typeCounts: TypeCounts = {};
   for (const row of facets.rows) typeCounts[row.type] = row.count;
   const selected = criteria.filters.types?.length ? criteria.filters.types : (Object.keys(typeCounts) as FindingType[]);
   const total = selected.reduce((sum, type) => sum + (typeCounts[type] ?? 0), 0);
@@ -478,7 +478,7 @@ export async function findBySourceId(pool: pg.Pool, sourceId: string): Promise<F
   return rows.map(toFinding);
 }
 
-export async function listCases(pool: pg.Pool): Promise<{ cases: CaseSummary[]; withoutCase: number }> {
+export async function listCases(pool: pg.Pool): Promise<CaseList> {
   const [totals, types, without] = await Promise.all([
     pool.query<{ id: string; findings: number; first_seen: Date | null; last_seen: Date | null }>(
       `SELECT c.id, count(f.id)::int AS findings, min(f.observed_at) AS first_seen, max(f.observed_at) AS last_seen
@@ -498,7 +498,7 @@ export async function listCases(pool: pg.Pool): Promise<{ cases: CaseSummary[]; 
     ),
   ]);
 
-  const typesByCase = new Map<string, Partial<Record<FindingType, number>>>();
+  const typesByCase = new Map<string, TypeCounts>();
   for (const row of types.rows) {
     const counts = typesByCase.get(row.case_id) ?? {};
     counts[row.type] = row.count;

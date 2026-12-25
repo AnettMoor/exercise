@@ -4,9 +4,8 @@
 // only as the tags of known sentences, the other source fields only when they have their
 // expected format. Anything else is withheld (README: Notes and AI agents). Fields that address
 // an AI reader are named in `suspicious`, so the agent can report them without reading them.
-import type { CaseList } from '../../application/list-cases.js';
 import type { FindingDetail } from '../../application/get-finding.js';
-import type { SearchPage } from '../../application/ports.js';
+import type { CaseList, SearchPage } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';

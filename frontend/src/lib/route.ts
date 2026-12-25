@@ -1,13 +1,14 @@
 // The app's state lives in the URL hash, so a search can be shared and the back button works.
 //   #/?q=phishing&type=ip,email&view=unique&page=2   search
 //   #/f/<finding id>                                   one finding
-import type { FindingType } from '@findings/types';
+import type { FindingType, SearchSort, SearchView } from '@findings/types';
+import { keysOf, SORT_LABELS, TYPE_LABELS, VIEW_LABELS } from './format';
 
-export const FINDING_TYPES: FindingType[] = ['domain', 'ip', 'email', 'username', 'pseudonym', 'wallet', 'unknown'];
+export const FINDING_TYPES = keysOf(TYPE_LABELS);
+const VIEWS = keysOf(VIEW_LABELS);
+const SORTS = keysOf(SORT_LABELS);
 export const PAGE_SIZE = 20;
 
-export type View = 'all' | 'unique';
-export type Sort = 'relevance' | 'newest' | 'oldest';
 export type IssueFilter = '' | 'true' | 'false';
 
 export interface SearchState {
@@ -17,8 +18,8 @@ export interface SearchState {
   issues: IssueFilter;
   from: string; // YYYY-MM-DD, UTC
   to: string;
-  view: View;
-  sort: Sort | ''; // '' lets the API choose: relevance with a query, newest without
+  view: SearchView;
+  sort: SearchSort | ''; // '' lets the API choose: relevance with a query, newest without
   page: number;
 }
 
@@ -59,8 +60,8 @@ export function parseHash(hash: string): Route {
       issues: pick(params.get('issues'), ['true', 'false'] as const) ?? '',
       from: DATE.test(params.get('from') ?? '') ? params.get('from')! : '',
       to: DATE.test(params.get('to') ?? '') ? params.get('to')! : '',
-      view: pick(params.get('view'), ['all', 'unique'] as const) ?? 'all',
-      sort: pick(params.get('sort'), ['relevance', 'newest', 'oldest'] as const) ?? '',
+      view: pick(params.get('view'), VIEWS) ?? 'all',
+      sort: pick(params.get('sort'), SORTS) ?? '',
       page: Number.isInteger(page) && page >= 1 ? page : 1,
     },
   };

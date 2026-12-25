@@ -1,4 +1,4 @@
-import type { CleanFinding, Finding, FindingType, Range } from '../domain/finding.js';
+import type { CleanFinding, Finding, FindingType, Range, TypeCounts } from '../domain/finding.js';
 import type { GlossaryConcept } from '../domain/glossary.js';
 import type { IssueFlag } from '../domain/issues.js';
 import type { ParsedQuery } from '../domain/search/query.js';
@@ -40,8 +40,11 @@ export interface SearchFilters {
   issue?: IssueFlag;
 }
 
-export type SearchSort = 'relevance' | 'newest' | 'oldest';
-export type SearchView = 'all' | 'unique'; // unique: one row per copy group, its best match
+export const SEARCH_SORTS = ['relevance', 'newest', 'oldest'] as const;
+export type SearchSort = (typeof SEARCH_SORTS)[number];
+// unique: one row per copy group, its best match
+export const SEARCH_VIEWS = ['all', 'unique'] as const;
+export type SearchView = (typeof SEARCH_VIEWS)[number];
 
 export interface SearchCriteria {
   query: ParsedQuery;
@@ -53,7 +56,8 @@ export interface SearchCriteria {
 }
 
 // How a result matched, so the UI and MCP can explain it.
-export type MatchKind = 'exact_entity' | 'source_id' | 'case' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
+export const MATCH_KINDS = ['exact_entity', 'source_id', 'case', 'text', 'entity_substring', 'notes_substring', 'fuzzy'] as const;
+export type MatchKind = (typeof MATCH_KINDS)[number];
 
 export interface SearchHit {
   finding: Finding;
@@ -66,7 +70,7 @@ export interface SearchHit {
 export interface SearchPage {
   total: number;
   items: SearchHit[];
-  typeCounts: Partial<Record<FindingType, number>>; // for the current query, ignoring the type filter
+  typeCounts: TypeCounts; // for the current query, ignoring the type filter
 }
 
 export interface StoredFinding {
@@ -79,9 +83,14 @@ export interface StoredFinding {
 export interface CaseSummary {
   id: string;
   findings: number;
-  types: Partial<Record<FindingType, number>>;
+  types: TypeCounts;
   firstSeen: Date | null;
   lastSeen: Date | null;
+}
+
+export interface CaseList {
+  cases: CaseSummary[];
+  withoutCase: number; // findings that belong to no case
 }
 
 export interface FindingRepository {
@@ -92,7 +101,7 @@ export interface FindingRepository {
   getCopyGroup(dedupKey: string): Promise<StoredFinding[]>;
   getRelated(finding: StoredFinding, limit: number): Promise<Finding[]>;
   findBySourceId(sourceId: string): Promise<Finding[]>;
-  listCases(): Promise<{ cases: CaseSummary[]; withoutCase: number }>;
+  listCases(): Promise<CaseList>;
 }
 
 export interface GlossaryData {

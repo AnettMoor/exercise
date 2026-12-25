@@ -3,7 +3,10 @@ import type { IssueFlag } from './issues.js';
 export const FINDING_TYPES = ['domain', 'ip', 'email', 'username', 'pseudonym', 'wallet', 'unknown'] as const;
 export type FindingType = (typeof FINDING_TYPES)[number];
 
-export type Language = 'et' | 'en' | 'unknown';
+export type TypeCounts = Partial<Record<FindingType, number>>;
+
+export const LANGUAGES = ['et', 'en', 'unknown'] as const;
+export type Language = (typeof LANGUAGES)[number];
 
 // A stored finding as the app reads it.
 export interface Finding {

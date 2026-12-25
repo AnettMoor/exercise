@@ -1,11 +1,11 @@
-import type { CasesResponse, FindingType } from '@findings/types';
-import { TYPE_LABELS } from '../lib/format';
+import type { CasesResponse, FindingType, TypeCounts } from '@findings/types';
+import { keysOf, TYPE_LABELS, VIEW_LABELS } from '../lib/format';
 import { FINDING_TYPES, type SearchState } from '../lib/route';
 import { CaseFilter } from './CaseFilter';
 
 interface Props {
   state: SearchState;
-  typeCounts: Partial<Record<FindingType, number>> | undefined;
+  typeCounts: TypeCounts | undefined;
   cases: CasesResponse | undefined;
   onChange: (change: Partial<SearchState>) => void;
 }
@@ -21,10 +21,10 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
       <fieldset>
         <legend>View</legend>
         <div className="segmented" role="radiogroup">
-          {(['all', 'unique'] as const).map((view) => (
+          {keysOf(VIEW_LABELS).map((view) => (
             <label key={view} className={state.view === view ? 'selected' : undefined}>
               <input type="radio" name="view" value={view} checked={state.view === view} onChange={() => onChange({ view })} />
-              {view === 'all' ? 'All results' : 'Unique results'}
+              {VIEW_LABELS[view]}
             </label>
           ))}
         </div>

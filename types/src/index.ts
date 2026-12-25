@@ -9,6 +9,28 @@ export interface HealthResponse {
 export type FindingType = 'domain' | 'ip' | 'email' | 'username' | 'pseudonym' | 'wallet' | 'unknown';
 export type Language = 'et' | 'en' | 'unknown';
 export type MatchKind = 'exact_entity' | 'source_id' | 'case' | 'text' | 'entity_substring' | 'notes_substring' | 'fuzzy';
+export type SearchView = 'all' | 'unique';
+export type SearchSort = 'relevance' | 'newest' | 'oldest';
+export type TypeCounts = Partial<Record<FindingType, number>>;
+
+export type IssueFlag =
+  | 'malformed_record'
+  | 'missing_source_id'
+  | 'missing_entity'
+  | 'unknown_type'
+  | 'type_mismatch'
+  | 'missing_timestamp'
+  | 'invalid_timestamp'
+  | 'missing_case'
+  | 'invalid_case_id'
+  | 'missing_source_url'
+  | 'invalid_source_url'
+  | 'unsafe_source_url'
+  | 'missing_notes'
+  | 'html_in_notes'
+  | 'suspicious_instructions'
+  | 'hidden_characters'
+  | 'duplicate_source_id';
 
 // [start, end) offsets in UTF-16 code units, as used by String.prototype.slice.
 export type Range = [number, number];
@@ -27,7 +49,7 @@ export interface FindingDto {
   observedRaw: string | null; // the timestamp as written in the source
   notes: string | null; // untrusted text, never render as HTML
   lang: Language;
-  issues: string[];
+  issues: IssueFlag[];
   duplicateOf: string | null; // id of the original when this record is a copy
   ingestedAt: string;
 }
@@ -45,7 +67,7 @@ export interface SearchResponse {
   limit: number;
   offset: number;
   items: SearchHitDto[];
-  facets: { types: Partial<Record<FindingType, number>> }; // for the query, ignoring the type filter
+  facets: { types: TypeCounts }; // for the query, ignoring the type filter
 }
 
 export interface CopyDto {
@@ -70,7 +92,7 @@ export interface AmbiguousIdResponse {
 export interface CaseDto {
   id: string;
   findings: number;
-  types: Partial<Record<FindingType, number>>;
+  types: TypeCounts;
   firstSeen: string | null;
   lastSeen: string | null;
 }

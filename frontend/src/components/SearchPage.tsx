@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CasesResponse, SearchResponse } from '@findings/types';
 import { useApi } from '../lib/api';
+import { SORT_LABELS } from '../lib/format';
 import { navigate } from '../lib/navigation';
 import { PAGE_SIZE, parseHash, searchHash, searchPath, type SearchState } from '../lib/route';
 import { Filters } from './Filters';
@@ -67,9 +68,9 @@ export function SearchPage({ state }: { state: SearchState }) {
             }}
           />
           <select aria-label="Sort" value={state.sort} onChange={(e) => change({ sort: e.target.value as SearchState['sort'] })}>
-            <option value="">{state.q ? 'Best match' : 'Newest first'}</option>
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
+            <option value="">{state.q ? SORT_LABELS.relevance : SORT_LABELS.newest}</option>
+            <option value="newest">{SORT_LABELS.newest}</option>
+            <option value="oldest">{SORT_LABELS.oldest}</option>
           </select>
         </form>
 

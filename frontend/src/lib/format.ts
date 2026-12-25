@@ -1,4 +1,4 @@
-import type { FindingType, MatchKind } from '@findings/types';
+import type { FindingType, IssueFlag, Language, MatchKind, SearchSort, SearchView } from '@findings/types';
 
 // 2026-09-10T11:11:30Z -> 2026-09-10 11:11:30Z
 export function formatTime(iso: string | null): string {
@@ -15,7 +15,7 @@ export const TYPE_LABELS: Record<FindingType, string> = {
   unknown: 'unknown',
 };
 
-export const ISSUE_TEXT: Record<string, string> = {
+export const ISSUE_TEXT: Record<IssueFlag, string> = {
   malformed_record: 'The record was not a JSON object',
   missing_source_id: 'No id in the source',
   missing_entity: 'No entity',
@@ -36,7 +36,7 @@ export const ISSUE_TEXT: Record<string, string> = {
 };
 
 // Issues that mean the content itself should be treated with care.
-export const WARNING_ISSUES = new Set(['suspicious_instructions', 'html_in_notes', 'unsafe_source_url', 'hidden_characters']);
+export const WARNING_ISSUES = new Set<IssueFlag>(['suspicious_instructions', 'html_in_notes', 'unsafe_source_url', 'hidden_characters']);
 
 export const MATCH_TEXT: Record<MatchKind, string> = {
   exact_entity: 'exact entity',
@@ -47,3 +47,26 @@ export const MATCH_TEXT: Record<MatchKind, string> = {
   notes_substring: 'part of notes',
   fuzzy: 'similar spelling',
 };
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  et: 'Estonian',
+  en: 'English',
+  unknown: 'unknown',
+};
+
+export const VIEW_LABELS: Record<SearchView, string> = {
+  all: 'All results',
+  unique: 'Unique results',
+};
+
+export const SORT_LABELS: Record<SearchSort, string> = {
+  relevance: 'Best match',
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+};
+
+// The keys of a label map, in the order written. The map's type makes it list every value,
+// so this is how the UI gets the full list of a union without repeating it.
+export function keysOf<T extends string>(labels: Record<T, unknown>): T[] {
+  return Object.keys(labels) as T[];
+}
