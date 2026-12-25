@@ -30,6 +30,7 @@ export async function readMigrations(dir: string): Promise<Migration[]> {
 // Applied migrations must not change: an edited or missing file is an error, not a silent skip.
 export async function migrate(pool: pg.Pool, migrations: Migration[]): Promise<string[]> {
   const client = await pool.connect();
+  let broken = false;
   try {
     await client.query('SELECT pg_advisory_lock($1)', [LOCK_KEYS.migrate]);
     await client.query(`
@@ -66,14 +67,21 @@ export async function migrate(pool: pg.Pool, migrations: Migration[]): Promise<s
         ]);
         await client.query('COMMIT');
       } catch (error) {
-        await client.query('ROLLBACK');
+        // A failed ROLLBACK means the connection is gone; the migration's error is the one to report.
+        await client.query('ROLLBACK').catch(() => {
+          broken = true;
+        });
         throw new Error(`Migration ${migration.version} failed`, { cause: error });
       }
       done.push(migration.version);
     }
     return done;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [LOCK_KEYS.migrate]).catch(() => {});
-    client.release();
+    // The lock belongs to the session. If it can't be released, the client is closed rather than
+    // returned to the pool still holding it, and closing the session releases it.
+    await client.query('SELECT pg_advisory_unlock($1)', [LOCK_KEYS.migrate]).catch(() => {
+      broken = true;
+    });
+    client.release(broken);
   }
 }

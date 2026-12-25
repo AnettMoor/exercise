@@ -14,7 +14,7 @@
     "ingest": "tsx --env-file-if-exists=../.env src/ingest.ts",
     "glossary": "tsx --env-file-if-exists=../.env src/glossary.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"test/{domain,application,interfaces}/**/*.test.ts\"",
+    "test": "tsx --test \"test/{domain,application,infrastructure,interfaces}/**/*.test.ts\"",
     "test:integration": "tsx --env-file-if-exists=../.env --test \"test/integration/**/*.test.ts\""
   },
   "dependencies": {
