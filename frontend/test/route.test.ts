@@ -31,17 +31,16 @@ test('finding links', () => {
 });
 
 test('values that do not fit are dropped, not passed on', () => {
-  const { search } = parseHash('#/?type=alias,ip,<script>&case=101&issues=maybe&from=yesterday&view=x&sort=score&page=-2') as {
+  const { search } = parseHash('#/?type=alias,ip,<script>&case=101&hasIssues=maybe&from=yesterday&view=x&sort=score&page=-2') as {
     search: SearchState;
   };
   assert.deepEqual(search, { ...EMPTY_SEARCH, types: ['ip'] });
 });
 
-test('the hash names the issues filter as the API does, and still reads the old name', () => {
+test('the hash names the issues filter as the API does', () => {
   assert.match(searchHash(full), /[?&]hasIssues=true(&|$)/);
-  assert.doesNotMatch(searchHash(full), /[?&]issues=/);
-  const old = parseHash('#/?issues=false') as { search: SearchState };
-  assert.equal(old.search.hasIssues, 'false');
+  const { search } = parseHash('#/?issues=false') as { search: SearchState };
+  assert.equal(search.hasIssues, '');
 });
 
 test('a case id in any spelling the backend accepts is read as C-104', () => {

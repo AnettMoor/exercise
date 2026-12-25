@@ -64,8 +64,7 @@ export function parseHash(hash: string): Route {
       q: params.get('q') ?? '',
       types: (params.get('type') ?? '').split(',').flatMap((t) => pick(t, FINDING_TYPES) ?? []),
       caseId: caseParam(params.get('case')),
-      // `issues` is the old name, still read so links shared before the rename keep working.
-      hasIssues: pick(params.get('hasIssues') ?? params.get('issues'), ['true', 'false'] as const) ?? '',
+      hasIssues: pick(params.get('hasIssues'), ['true', 'false'] as const) ?? '',
       from: DATE.test(params.get('from') ?? '') ? params.get('from')! : '',
       to: DATE.test(params.get('to') ?? '') ? params.get('to')! : '',
       view: pick(params.get('view'), VIEWS) ?? 'all',
