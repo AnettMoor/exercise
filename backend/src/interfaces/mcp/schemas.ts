@@ -57,14 +57,13 @@ export const mcpFinding = z.object({
   sourceRaw: z.string().nullable().describe('The source as written, defanged.'),
   observedAt: z.string().nullable().describe('UTC, ISO 8601.'),
   observedRaw: z.string().nullable(),
-  noteTag: z
-    .enum(NOTE_TAGS)
-    .nullable()
-    .describe('What the source note says, as one of a fixed set of tags written by this server. The note text itself is never returned.'),
+  noteTags: z
+    .array(z.enum(NOTE_TAGS))
+    .describe('What the source note says, as tags from a fixed set written by this server. Empty when there is no note or it is withheld. The note text itself is never returned.'),
   withheld: z
     .array(z.enum(SOURCE_TEXT_FIELDS))
     .describe(
-      'Fields set to null because their text is not shown to agents: notes that are not one of the known sentences, other source fields without their expected format (an id, an entity of a known type, a known type word, a parseable time, an http(s) URL), and any field named in `suspicious`. ' +
+      'Fields set to null because their text is not shown to agents: notes that are not made of known sentences, other source fields without their expected format (an id, an entity of a known type, a known type word, a parseable time, an http(s) URL), and any field named in `suspicious`. ' +
         'The analyst can read them in the findings app.',
     ),
   suspicious: z

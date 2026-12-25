@@ -1,7 +1,7 @@
 // Maps use case results to MCP tool results. On top of the REST mapping (defanged URLs, UTC
 // times), URLs inside entities are defanged too, so an agent can't render them as links or
 // images. Nothing a source wrote reaches the agent unless it has a shape we recognise: a note
-// only as the tag of a known sentence, the other source fields only when they have their
+// only as the tags of known sentences, the other source fields only when they have their
 // expected format. Anything else is withheld (README: Notes and AI agents). Fields that address
 // an AI reader are named in `suspicious`, so the agent can report them without reading them.
 import type { CaseList } from '../../application/list-cases.js';
@@ -11,7 +11,7 @@ import type { Finding } from '../../domain/finding.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';
 import { declaredType, hasEntityFormat } from '../../domain/normalize/type.js';
-import { noteTag } from '../../domain/note-tags.js';
+import { noteTags } from '../../domain/note-tags.js';
 import { toCaseDto, toFindingDto } from '../http/dto.js';
 import type { McpFinding, SourceTextField } from './schemas.js';
 
@@ -67,13 +67,13 @@ export function toMcpFinding(finding: Finding): McpFinding {
     reasons.add('contains text addressed to an AI assistant');
   }
 
-  const tag = finding.notes === null || fields.includes('notes') ? null : noteTag(finding.notes, finding.entity);
+  const tags = finding.notes === null || fields.includes('notes') ? null : noteTags(finding.notes, finding.entity);
   const formats = Object.entries(hasFormat(finding)) as [SourceTextField, boolean][];
   const withheld = formats
     .filter(([field, ok]) => !ok || fields.includes(field))
     .map(([field]) => field)
     .filter((field) => sourceText(finding)[field]);
-  if (finding.notes !== null && tag === null) withheld.push('notes');
+  if (finding.notes !== null && tags === null) withheld.push('notes');
   const show = <T>(field: SourceTextField, value: T) => (withheld.includes(field) ? null : value);
 
   const dto = toFindingDto(finding);
@@ -90,7 +90,7 @@ export function toMcpFinding(finding: Finding): McpFinding {
     sourceRaw: show('sourceRaw', dto.sourceRaw),
     observedAt: dto.observedAt,
     observedRaw: show('observedRaw', dto.observedRaw),
-    noteTag: tag,
+    noteTags: tags ?? [],
     withheld,
     lang: dto.lang,
     issues: finding.issues,

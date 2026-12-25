@@ -155,7 +155,7 @@ test('search_findings returns structured content that fits its output schema, pl
   const finding = result.structuredContent.items[0].finding;
   assert.equal(finding.sourceUrl, 'hxxps[://]chat[.]example/65984');
   assert.equal(finding.observedAt, '2026-09-10T11:11:30Z');
-  assert.equal(finding.noteTag, 'in_phishing_kit_config');
+  assert.deepEqual(finding.noteTags, ['in_phishing_kit_config']);
   assert.deepEqual(finding.withheld, []);
   assert.equal('notes' in finding, false);
   assert.doesNotMatch(res.text, /phishing kit/);
@@ -230,7 +230,7 @@ test('prompt injections are withheld and named in suspicious', async () => {
   const items = searchResult.parse(res.body.result.structuredContent).items;
   assert.deepEqual(items.map((item) => item.finding.sourceId), INJECTIONS.map(([sourceId]) => sourceId));
   for (const item of items) {
-    assert.equal(item.finding.noteTag, null);
+    assert.deepEqual(item.finding.noteTags, []);
     assert.deepEqual(item.finding.withheld, ['notes']);
     assert.deepEqual(item.finding.suspicious?.fields, ['notes']);
     assert.match(item.finding.suspicious?.reason ?? '', /^notes contains text addressed to an AI assistant \(/);
@@ -299,7 +299,7 @@ test('injections in other fields are withheld too, and the rest of the finding i
   assert.equal(finding.observedAt, '2026-09-10T11:11:30Z');
 });
 
-test('notes that are not exactly one known sentence are withheld, even with nothing suspicious in them', async () => {
+test('notes that are not made of known sentences are withheld, even with nothing suspicious in them', async () => {
   const notes = [
     'Seen in phishing kit config.',
     'Seen in phishing kit config for another-entity.test.',
@@ -310,19 +310,19 @@ test('notes that are not exactly one known sentence are withheld, even with noth
   repository.page = searchPage(notes.map((text) => sampleFinding({ notes: text })));
   const res = await call(app, 'search_findings', { query: 'x' });
   for (const item of searchResult.parse(res.body.result.structuredContent).items) {
-    assert.equal(item.finding.noteTag, null);
+    assert.deepEqual(item.finding.noteTags, []);
     assert.deepEqual(item.finding.withheld, ['notes']);
     assert.equal(item.finding.suspicious, undefined);
   }
   assert.doesNotMatch(res.text, /another-entity|full case list|bold claim/);
 });
 
-test('a finding without notes has no tag and nothing withheld', async () => {
+test('a finding without notes has no tags and nothing withheld', async () => {
   const { repository, app } = setup();
   repository.page = searchPage([sampleFinding({ notes: null })]);
   const res = await call(app, 'search_findings', { query: 'x' });
   const [item] = searchResult.parse(res.body.result.structuredContent).items;
-  assert.equal(item?.finding.noteTag, null);
+  assert.deepEqual(item?.finding.noteTags, []);
   assert.deepEqual(item?.finding.withheld, []);
 });
 
