@@ -72,3 +72,6 @@ The Estonian stemmer keeps a compound such as `õngitsuskampaanias` as one word,
 This favours accuracy over maintainability. Every cross-language match comes from a known term pair, so results are predictable and can be highlighted, and nothing leaves the server. The cost is coverage and upkeep: only listed terms are translated, and the table has to be extended by hand as the vocabulary or the number of languages grows. With the limited vocabulary in this dataset that is a reasonable trade.
 
 Machine translation was ruled out because it needs either an external service or a heavy self-hosted model. Multilingual embeddings would remove the need for a table, but they are imprecise on exact indicators, always return some result, and cannot explain a match. If the table becomes hard to maintain, a self-hosted embedding model could be added as a secondary "possibly related" signal, after measuring its accuracy against known queries.
+
+## username <-> pseudonym
+ A username and a pseudonym with the same text are kept as separate types, but the detail view lists them as sightings of the same name, because the source data doesn't label handles and aliases consistently.xs

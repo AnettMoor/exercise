@@ -454,13 +454,18 @@ export async function getCopyGroup(pool: pg.Pool, dedupKey: string): Promise<Sto
   return rows.map(toStored);
 }
 
+// The source data mixes up handle and alias, so a name is related across both types.
+const NAME_TYPES: FindingType[] = ['username', 'pseudonym'];
+
 // Other sightings of the same entity, not counting copies of this record.
 export async function getRelated(pool: pg.Pool, stored: StoredFinding, limit: number): Promise<Finding[]> {
+  const { type } = stored.finding;
+  const types = NAME_TYPES.includes(type) ? NAME_TYPES : [type];
   const { rows } = await pool.query<FindingRow>(
     `SELECT ${FINDING_COLUMNS} FROM findings f
-     WHERE f.type = $1 AND f.entity_norm = lower(f_unaccent($2)) AND f.dedup_key <> $3
+     WHERE f.type = ANY ($1::finding_type[]) AND f.entity_norm = lower(f_unaccent($2)) AND f.dedup_key <> $3
      ORDER BY f.observed_at DESC NULLS LAST, f.id LIMIT $4`,
-    [stored.finding.type, stored.finding.entity, stored.dedupKey, limit],
+    [types, stored.finding.entity, stored.dedupKey, limit],
   );
   return rows.map(toFinding);
 }
