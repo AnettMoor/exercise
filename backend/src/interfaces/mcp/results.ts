@@ -42,6 +42,22 @@ const sourceText = (finding: Finding): Record<SourceTextField, string | null> =>
 
 // One token of letters, digits and a few separators: an id can't hold a sentence.
 const SOURCE_ID = /^[\p{L}\p{N}][\p{L}\p{N}._:-]{0,63}$/u;
+// The longest source URL in the data is 66 characters.
+const MAX_SOURCE_URL = 200;
+
+// An http(s) URL written exactly as the URL parser writes it back. `new URL()` accepts spaces
+// after the host and encodes them, so a sentence in the path, query or fragment parses as a URL
+// but doesn't come back the same.
+function isPlainUrl(raw: string | null): boolean {
+  const value = raw?.trim() ?? '';
+  if (value.length > MAX_SOURCE_URL) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.href === value;
+  } catch {
+    return false;
+  }
+}
 
 // Whether each field other than the notes has the format it should have. A value that doesn't is
 // free text, and free text from a source is withheld whether or not it looks like an injection.
@@ -50,7 +66,7 @@ const hasFormat = (finding: Finding): Record<Exclude<SourceTextField, 'notes'>, 
   entity: hasEntityFormat(finding.entity),
   typeRaw: declaredType(finding.typeRaw) !== null,
   observedRaw: finding.observedAt !== null,
-  sourceRaw: finding.sourceUrl !== null,
+  sourceRaw: finding.sourceUrl !== null && isPlainUrl(finding.sourceRaw),
 });
 
 export function toMcpFinding(finding: Finding): McpFinding {
