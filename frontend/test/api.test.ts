@@ -14,22 +14,22 @@ function respond(status: number, body: unknown): void {
 }
 
 test('an error keeps its response body', async () => {
-  respond(300, ambiguous);
+  respond(409, ambiguous);
   const error = await getJson('/api/findings/F-10578').catch((e: unknown) => e);
   assert.ok(error instanceof ApiError);
-  assert.equal(error.status, 300);
+  assert.equal(error.status, 409);
   assert.equal(error.message, '2 findings have source id F-10578');
   assert.deepEqual(error.body, ambiguous);
 });
 
 test('a shared source id gives the findings to pick from', () => {
-  assert.deepEqual(ambiguousChoices(new ApiError(300, 'x', ambiguous)), ambiguous.choices);
+  assert.deepEqual(ambiguousChoices(new ApiError(409, 'x', ambiguous)), ambiguous.choices);
 });
 
 test('other errors give no choices', () => {
   assert.equal(ambiguousChoices(undefined), null);
   assert.equal(ambiguousChoices(new Error('network')), null);
   assert.equal(ambiguousChoices(new ApiError(404, 'finding not found', { error: { code: 'not_found' } })), null);
-  assert.equal(ambiguousChoices(new ApiError(300, 'x', null)), null);
-  assert.equal(ambiguousChoices(new ApiError(300, 'x', { error: { code: 'ambiguous_id' } })), null);
+  assert.equal(ambiguousChoices(new ApiError(409, 'x', null)), null);
+  assert.equal(ambiguousChoices(new ApiError(409, 'x', { error: { code: 'ambiguous_id' } })), null);
 });

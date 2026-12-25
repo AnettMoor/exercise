@@ -45,7 +45,7 @@ export function apiRouter(repository: FindingRepository): express.Router {
         error: { code: 'ambiguous_id', message: `${details.length} findings have source id ${id}` },
         choices: details.map((choice) => toFindingDto(choice.finding)),
       };
-      res.status(300).json(body);
+      res.status(409).json(body);
       return;
     }
     const body: FindingDetailResponse = {

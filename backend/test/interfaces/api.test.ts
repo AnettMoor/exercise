@@ -130,7 +130,7 @@ test('finding detail: a source id gives the finding, or a choice when several sh
   repository.sourceIdMatches = [finding, other];
   repository.getById = async (id) => (id === finding.id || id === other.id ? { ...repository.stored!, finding: id === other.id ? other : finding } : null);
   res = await request(app).get('/api/findings/F-10028');
-  assert.equal(res.status, 300);
+  assert.equal(res.status, 409);
   assert.equal(res.body.error.code, 'ambiguous_id');
   assert.deepEqual(res.body.choices.map((choice: { id: string }) => choice.id), [finding.id, other.id]);
   assert.doesNotMatch(res.text, /https?:\/\//);
