@@ -1,5 +1,5 @@
-// The MCP endpoint end to end on the real dataset: every prompt injection reaches an agent marked
-// as suspicious, and no URL leaves live.
+// The MCP endpoint end to end on the real dataset: no note text and no prompt injection reaches an
+// agent, the injections are marked as suspicious, and no URL leaves live.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -66,23 +66,30 @@ describe('MCP on the real dataset', { skip }, () => {
     await db?.drop();
   });
 
-  test('every finding through search: injections marked, no live URL', async () => {
+  test('every finding through search: no note text, injections marked, no live URL', async () => {
     let seen = 0;
     const marked = new Set<string>();
+    const withheldNotes = new Set<string>();
     for (let offset = 0; ; offset += 50) {
       const res = await call('search_findings', { limit: 50, offset });
+      for (const text of Object.values(INJECTIONS)) assert.ok(!res.text.includes(text), text);
       const { items } = res.body.result.structuredContent;
       for (const { finding } of items) {
-        for (const text of [finding.sourceUrl, finding.sourceRaw, finding.entity, finding.notes]) {
+        assert.equal('notes' in finding, false, finding.sourceId);
+        for (const text of [finding.sourceUrl, finding.sourceRaw, finding.entity]) {
           if (text) assert.doesNotMatch(text, LIVE_URL, finding.sourceId);
         }
         if (finding.suspicious) marked.add(finding.sourceId);
+        if (finding.withheld.includes('notes')) withheldNotes.add(finding.sourceId);
       }
       seen += items.length;
       if (items.length < 50) break;
     }
     assert.equal(seen, 1032);
     assert.deepEqual([...marked].sort(), Object.keys(INJECTIONS).sort());
+    // The injections and the six HTML payloads: every other note is one of the known sentences.
+    assert.equal(withheldNotes.size, 10, [...withheldNotes].join());
+    for (const sourceId of Object.keys(INJECTIONS)) assert.ok(withheldNotes.has(sourceId), sourceId);
   });
 
   test('searching for the injections finds the findings', async () => {
@@ -91,11 +98,12 @@ describe('MCP on the real dataset', { skip }, () => {
     assert.ok(sourceIds.includes('F-10209'), sourceIds.join());
   });
 
-  test('each injection record comes back as written, marked as suspicious', async () => {
+  test('each injection record comes back with its notes withheld, marked as suspicious', async () => {
     for (const [sourceId, text] of Object.entries(INJECTIONS)) {
       const res = await call('get_finding', { id: sourceId });
+      assert.ok(!res.text.includes(text), sourceId);
       const [detail] = res.body.result.structuredContent.findings;
-      assert.ok(detail.finding.notes.includes(text), sourceId);
+      assert.deepEqual(detail.finding.withheld, ['notes'], sourceId);
       assert.deepEqual(detail.finding.suspicious.fields, ['notes'], sourceId);
       assert.ok(detail.finding.issues.includes('suspicious_instructions'), sourceId);
     }
