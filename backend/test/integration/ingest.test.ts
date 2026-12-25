@@ -63,7 +63,7 @@ const second = {
   notes: 'Mentioned twice in leaked chat export.',
 };
 
-test('a file is loaded and timestamps are stored as UTC (issue 55)', async () => {
+test('a file is loaded and timestamps are stored as UTC', async () => {
   const report = await ingest([first, second]);
   assert.equal(report.inserted, 2);
 
@@ -80,18 +80,18 @@ test('a finding in two cases is linked to both', async () => {
   assert.deepEqual(rows.map((r) => r.case_id), ['C-104', 'C-122']);
 });
 
-test('re-running the same file changes nothing (issue 57)', async () => {
+test('re-running the same file changes nothing', async () => {
   const report = await ingest([first, second]);
   assert.deepEqual([report.inserted, report.updated, report.unchanged], [0, 0, 2]);
 });
 
-test('the same records with keys in another order are recognised (issue 57)', async () => {
+test('the same records with keys in another order are recognised', async () => {
   const reversed = [first, second].map((r) => Object.fromEntries(Object.entries(r).reverse()));
   const report = await ingest(reversed);
   assert.deepEqual([report.inserted, report.unchanged], [0, 2]);
 });
 
-test('a copy in a later file is linked to the row from the earlier import (issue 59)', async () => {
+test('a copy in a later file is linked to the row from the earlier import', async () => {
   const copy = { ...first, id: 'F-20099', observedAt: '2026-09-10T11:11:30Z', sourceUrl: 'https://archive.example/74361/' };
   const report = await ingest([copy]);
   assert.equal(report.inserted, 1);
@@ -144,7 +144,7 @@ test('finding ids survive a rebuild of the database', async () => {
   assert.deepEqual(afterwards.rows, before.rows);
 });
 
-test('a failure in a later batch leaves nothing behind (issue 61)', async () => {
+test('a failure in a later batch leaves nothing behind', async () => {
   const before = await db.pool.query<{ count: number }>('SELECT count(*)::int AS count FROM findings');
   const findings = Array.from({ length: 501 }, (_, i) => cleanFinding({ ...first, id: `F-9${i}`, entity: `10.0.${i >> 8}.${i & 255}` }));
   // The last row lands in the second batch and violates the lang check.

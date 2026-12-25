@@ -31,7 +31,7 @@ test('canonical JSON sorts keys at every level', () => {
   assert.equal(canonicalJson({ b: 1, a: { d: [{ y: 1, x: 2 }], c: null } }), '{"a":{"c":null,"d":[{"x":2,"y":1}]},"b":1}');
 });
 
-test('key order does not change the import key (issue 57)', () => {
+test('key order does not change the import key', () => {
   const reordered = Object.fromEntries(Object.entries(original).reverse());
   assert.equal(cleanFinding(reordered).importKey, cleanFinding(original).importKey);
 });

@@ -80,12 +80,13 @@ class Params {
   }
 }
 
-// The parts of the query the database derives from its text: the normalized form (same
-// f_unaccent as the stored columns, issue 63) and the full-text queries with their
-// translations, plus the case id it names, if any. They are computed in a statement of their own
-// and passed to the search as plain values. Written inline, search_tsquery() runs again for
-// every row Postgres rechecks, translation lookup included, which on a large table is over
-// a hundred times slower.
+// The parts of the query the database derives from its text: the normalized form and the
+// full-text queries with their translations, plus the case id it names, if any. The normalized
+// form goes through the same f_unaccent as the stored _norm columns, not a TypeScript version
+// that could strip accents differently, so `ookull` always finds `Öökull`.
+// They are computed in a statement of their own and passed to the search as plain values.
+// Written inline, search_tsquery() runs again for every row Postgres rechecks, translation
+// lookup included, which on a large table is over a hundred times slower.
 interface PreparedQuery {
   qn: string;
   qnLength: number;

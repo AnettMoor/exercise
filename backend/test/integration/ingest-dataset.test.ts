@@ -86,7 +86,7 @@ describe('real dataset', { skip }, () => {
     assert.equal(rows[0]?.observed_at.toISOString(), rows[1]?.observed_at.toISOString());
   });
 
-  test('an unaccented query finds Öökull through entity_norm (issue 63)', async () => {
+  test('an unaccented query finds Öökull through entity_norm', async () => {
     assert.equal(await count('SELECT count(*)::int AS count FROM findings WHERE entity_norm = lower(f_unaccent($1))', ['ookull']), 18);
   });
 
