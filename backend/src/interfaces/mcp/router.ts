@@ -4,6 +4,7 @@
 import express from 'express';
 import type { FindingRepository } from '../../application/ports.js';
 import { isRecord } from '../../domain/values.js';
+import { noStore } from '../shared/inputs.js';
 import { createRateLimiter, type RateLimiter } from './rate-limit.js';
 import { toolError } from './results.js';
 import { callTool, TOOL_LIST } from './tools.js';
@@ -133,9 +134,9 @@ export function mcpRouter(repository: FindingRepository, allowedOrigins: string[
       sendError(res, null, new McpError(403, INVALID_REQUEST, 'Origin not allowed'));
       return;
     }
-    res.set('Cache-Control', 'no-store');
     next();
   });
+  router.use(noStore);
 
   router.post('/', (req, res, next) => {
     if (!req.is('application/json')) {

@@ -6,7 +6,7 @@ import { FINDING_TYPES, LANGUAGES } from '../../domain/finding.js';
 import { ISSUE_FLAGS } from '../../domain/issues.js';
 import { NOTE_TAGS } from '../../domain/note-tags.js';
 import { MAX_PHRASES, MAX_QUERY_LENGTH, MAX_WORDS } from '../../domain/search/query.js';
-import { MAX_OFFSET, caseFilter, instant, queryText } from '../http/params.js';
+import { MAX_OFFSET, caseFilter, findingId, fromBeforeTo, instant, queryText, sourceHost } from '../shared/inputs.js';
 
 export const MCP_DEFAULT_LIMIT = 10;
 export const MCP_MAX_LIMIT = 50;
@@ -15,7 +15,7 @@ export const MCP_MAX_LIMIT = 50;
 export const SOURCE_TEXT_FIELDS = ['sourceId', 'entity', 'typeRaw', 'observedRaw', 'sourceRaw', 'notes'] as const;
 export type SourceTextField = (typeof SOURCE_TEXT_FIELDS)[number];
 
-export const searchArgs = z.strictObject({
+export const searchArgs = fromBeforeTo(z.strictObject({
   query: queryText
     .default('')
     .describe(
@@ -24,21 +24,16 @@ export const searchArgs = z.strictObject({
     ),
   type: z.array(z.enum(FINDING_TYPES)).min(1).max(FINDING_TYPES.length).optional().describe('Only these entity types.'),
   case: caseFilter.optional().describe('Only this case (C-101), or `none` for findings without a case.'),
-  source: z.string().trim().min(1).max(253).optional().describe('Only this source host, e.g. chat.example.'),
+  source: sourceHost.optional().describe('Only this source host, e.g. chat.example.'),
   from: instant(false).optional().describe('Observed at or after: a date (UTC day) or a time with an offset.'),
   to: instant(true).optional().describe('Observed before: a date includes that whole UTC day.'),
   view: z.enum(SEARCH_VIEWS).default('all').describe('`unique` shows one record per group of re-ingested copies.'),
   limit: z.number().int().min(1).max(MCP_MAX_LIMIT).default(MCP_DEFAULT_LIMIT),
   offset: z.number().int().min(0).max(MAX_OFFSET).default(0),
-}).refine((args) => !args.from || !args.to || args.from < args.to, { message: 'from must be before to', path: ['from'] });
+}));
 
 export const getFindingArgs = z.strictObject({
-  id: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .describe('A finding id (UUID) or a source id such as F-10578. Source ids are not unique, so several findings can come back.'),
+  id: findingId.describe('A finding id (UUID) or a source id such as F-10578. Source ids are not unique, so several findings can come back.'),
 });
 
 export const listCasesArgs = z.strictObject({});

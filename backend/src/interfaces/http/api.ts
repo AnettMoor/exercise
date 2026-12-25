@@ -6,16 +6,15 @@ import { listCases } from '../../application/list-cases.js';
 import { listTypes } from '../../application/list-types.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
-import { defangRaw, toCaseDto, toFindingDto, toHitDto } from './dto.js';
+import { noStore } from '../shared/inputs.js';
+import { toCaseDto, toFindingDto } from '../shared/dto.js';
+import { defangRaw, toHitDto } from './dto.js';
 import { findingIdParams, searchParams, toSearchRequest } from './params.js';
 
 export function apiRouter(repository: FindingRepository): express.Router {
   const router = express.Router();
 
-  router.use((_req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    next();
-  });
+  router.use(noStore);
 
   router.get('/findings', async (req, res) => {
     const request = toSearchRequest(searchParams.parse(req.query));

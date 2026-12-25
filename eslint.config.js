@@ -12,6 +12,8 @@ const layerRules = [
   { files: ['backend/src/application/**'], forbidden: ['infrastructure', 'interfaces'] },
   { files: ['backend/src/infrastructure/**'], forbidden: ['interfaces'] },
   { files: ['backend/src/interfaces/**'], forbidden: ['infrastructure'] },
+  // What REST and MCP both use lives in interfaces/shared/.
+  { files: ['backend/src/interfaces/mcp/**'], forbidden: ['infrastructure', 'http'] },
 ].map(({ files, forbidden }) => ({
   files,
   rules: { 'no-restricted-imports': ['error', { patterns: forbidden.map(layer) }] },

@@ -12,7 +12,7 @@ import { describeInstructions } from '../../domain/normalize/instructions.js';
 import { isHttpUrl } from '../../domain/normalize/source-url.js';
 import { declaredType, hasEntityFormat, typeFromFormat } from '../../domain/normalize/type.js';
 import { noteTags } from '../../domain/note-tags.js';
-import { toCaseDto, toFindingDto } from '../http/dto.js';
+import { toCaseDto, toFindingDto } from '../shared/dto.js';
 import type { McpFinding, SourceTextField } from './schemas.js';
 
 export interface ToolResult {
