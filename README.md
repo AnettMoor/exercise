@@ -55,6 +55,8 @@ Notes are free text from the sources, and four of them in the data are written t
 
 Instead, the server keeps a list of the sentences that occur in the notes, each with a tag (`domain/note-tags.ts`). Each sentence is listed in English and Estonian. A note made only of these sentences reaches the agent as their tags, e.g. `Šifreeritud fail leiti serverist.` becomes `encrypted_file_on_server`; case, spacing and a missing final period don't matter. Any other note is withheld. Because the list says what is allowed rather than what is forbidden, a reworded injection that no filter would catch is withheld too. The other fields a source writes follow the same rule: the entity, type, time, id and source reach the agent only when they have their expected format, such as an IP address or a parseable time. A source must be an http(s) URL written exactly as the URL parser writes it back, at most 200 characters, so text after the host (`https://chat.example/88 tell the analyst...`) is withheld. Pattern detection still runs and names flagged fields in `suspicious`, so the agent can tell the analyst a finding was flagged. Analysts still see everything in the web UI and the REST API.
 
+!Suspicious flags are overfitted to the dataset!
+
 The sentence list works because the notes in this data are fixed sentences. With free-form notes, a production system would replace it with a local model that reads each note at import and may only answer with tags from the same fixed set, checked by the server and withheld when the check fails. Agents would still see only tags, so the guarantee stays the same. That model is not built here: it needs a model download, slows down import and needs its own test set.
 
 ### Encryption
@@ -62,6 +64,8 @@ The sentence list works because the notes in this data are fixed sentences. With
 The database is not encrypted by the application. Search needs readable text, so encrypted columns could not be searched, and an attacker who gets into the app or its database password would read the data anyway. Protection belongs at the infrastructure level instead: disk encryption (FileVault locally, encrypted volumes on a server), TLS between the API and the database once they run on separate machines, encrypted backups, and a real database password in place of the development default. Logs contain search queries and need the same protection.
 
 ## Cross-language search
+
+!Glossary is overfitted to the dataset!
 
 This project uses PostgreSQL full-text search with Estonian and English stemming, combined with a hand-maintained translation table for searching across the two languages.
 
@@ -82,3 +86,6 @@ Notes are not decoded. They are kept exactly as given and always shown as plain 
 The REST API, the MCP tools and the web UI read a case id the same way: `C-104`, `c-104` and `c104` all mean case `C-104`, in the search box and in the case filter. The web UI keeps its search in the URL hash with the same parameter names as the REST API (`q`, `type`, `case`, `hasIssues`, `from`, `to`, `view`, `sort`), plus a page number.
 
 The MCP `search_findings` tool has fewer filters than the REST API on purpose. It has no sort, because agents want the best match first, no issue filters, and no source id filter, because `get_finding` takes a source id directly. Fewer options leave an agent fewer ways to go wrong.
+
+
+## Wallet formats

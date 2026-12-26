@@ -2,7 +2,7 @@
 // schema an agent sees and the validation the server applies can't drift apart.
 import { z } from 'zod';
 import { MATCH_KINDS, SEARCH_VIEWS } from '../../application/ports.js';
-import { FINDING_TYPES, LANGUAGES } from '../../domain/finding.js';
+import { FINDING_TYPES, LANGUAGES, RAW_FIELDS } from '../../domain/finding.js';
 import { ISSUE_FLAGS } from '../../domain/issues.js';
 import { NOTE_TAGS } from '../../domain/note-tags.js';
 import { MAX_PHRASES, MAX_QUERY_LENGTH, MAX_WORDS } from '../../domain/search/query.js';
@@ -14,6 +14,11 @@ const MCP_MAX_LIMIT = 50;
 // Fields a source writes freely. Any of them can carry text aimed at an AI reader.
 const SOURCE_TEXT_FIELDS = ['sourceId', 'entity', 'typeRaw', 'observedRaw', 'sourceRaw', 'notes'] as const;
 export type SourceTextField = (typeof SOURCE_TEXT_FIELDS)[number];
+
+// Field names in a copy's differences. A record can carry keys of any name, so names the cleaner
+// doesn't read are only counted, as `other_fields`.
+export const COPY_DIFFERENCES = [...RAW_FIELDS, 'other_fields'] as const;
+export type CopyDifference = (typeof COPY_DIFFERENCES)[number];
 
 // Fewer filters than REST on purpose: no sort (agents want the best match first), no issue filters
 // and no sourceId filter (get_finding takes a source id). Fewer options, fewer ways to misuse it.
@@ -50,7 +55,7 @@ const mcpFinding = z.object({
   typeRaw: z.string().nullable().describe('The type exactly as written in the source.'),
   entity: z.string().nullable().describe('URLs inside it are defanged.'),
   caseIds: z.array(z.string()),
-  sourceLabel: z.string().nullable().describe('Host of the source URL.'),
+  sourceLabel: z.string().nullable().describe('Host of the source URL. Withheld with sourceRaw.'),
   sourceUrl: z.string().nullable().describe('Defanged on purpose (hxxps[://]host[.]tld). Do not refang or open it.'),
   sourceRaw: z.string().nullable().describe('The source as written, defanged.'),
   observedAt: z.string().nullable().describe('UTC, ISO 8601.'),
@@ -95,8 +100,8 @@ export const getFindingResult = z.object({
     z.object({
       finding: mcpFinding,
       copies: z
-        .array(z.object({ finding: mcpFinding, exact: z.boolean(), differences: z.array(z.string()) }))
-        .describe('Other records of the same finding, with the fields that differ.'),
+        .array(z.object({ finding: mcpFinding, exact: z.boolean(), differences: z.array(z.enum(COPY_DIFFERENCES)) }))
+        .describe('Other records of the same finding, with the fields that differ. `other_fields`: fields the app does not use.'),
       related: z.array(mcpFinding).describe('Other findings of the same entity, newest first.'),
     }),
   ),

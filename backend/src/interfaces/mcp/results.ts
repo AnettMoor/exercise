@@ -6,14 +6,14 @@
 // an AI reader are named in `suspicious`, so the agent can report them without reading them.
 import type { FindingDetail } from '../../application/get-finding.js';
 import type { CaseList, SearchPage } from '../../application/ports.js';
-import type { Finding } from '../../domain/finding.js';
+import { RAW_FIELDS, type Finding, type RawField } from '../../domain/finding.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { describeInstructions } from '../../domain/normalize/instructions.js';
 import { isHttpUrl } from '../../domain/normalize/source-url.js';
 import { declaredType, hasEntityFormat, typeFromFormat } from '../../domain/normalize/type.js';
 import { noteTags } from '../../domain/note-tags.js';
 import { toCaseDto, toFindingDto } from '../shared/dto.js';
-import type { McpFinding, SourceTextField } from './schemas.js';
+import type { CopyDifference, McpFinding, SourceTextField } from './schemas.js';
 
 export interface ToolResult {
   resultType: 'complete';
@@ -103,8 +103,9 @@ function toMcpFinding(finding: Finding): McpFinding {
     typeRaw: show('typeRaw', dto.typeRaw),
     entity: show('entity', defangUrlsInText(finding.entity).text),
     caseIds: dto.caseIds,
-    sourceLabel: dto.sourceLabel,
-    // The parsed form of sourceRaw, so it goes with it.
+    // The host and the parsed URL come from sourceRaw, so they go with it. A host name can carry
+    // a sentence joined by hyphens.
+    sourceLabel: show('sourceRaw', dto.sourceLabel),
     sourceUrl: show('sourceRaw', dto.sourceUrl),
     sourceRaw: show('sourceRaw', dto.sourceRaw),
     observedAt: dto.observedAt,
@@ -149,12 +150,23 @@ export function toSearchResult(page: SearchPage, limit: number, offset: number) 
   };
 }
 
+// The names of the differing fields are keys of the raw record, which a source chooses. Names the
+// cleaner reads pass; any other becomes one `other_fields`.
+function copyDifferences(differences: string[]): CopyDifference[] {
+  const known = differences.filter((name): name is RawField => (RAW_FIELDS as readonly string[]).includes(name));
+  return known.length < differences.length ? [...known, 'other_fields'] : known;
+}
+
 // The raw source record is left out: the source URL in it is not defanged.
 export function toDetailResult(details: FindingDetail[]) {
   return {
     findings: details.map((detail) => ({
       finding: toMcpFinding(detail.finding),
-      copies: detail.copies.map((copy) => ({ ...copy, finding: toMcpFinding(copy.finding) })),
+      copies: detail.copies.map((copy) => ({
+        ...copy,
+        finding: toMcpFinding(copy.finding),
+        differences: copyDifferences(copy.differences),
+      })),
       related: detail.related.map((finding) => toMcpFinding(finding)),
     })),
   };

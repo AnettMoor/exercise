@@ -8,6 +8,10 @@ export type TypeCounts = Partial<Record<FindingType, number>>;
 export const LANGUAGES = ['et', 'en', 'unknown'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
+// The fields of a source record the cleaner reads. Any other key is only kept in `raw`.
+export const RAW_FIELDS = ['id', 'type', 'entity', 'observedAt', 'caseId', 'sourceUrl', 'notes'] as const;
+export type RawField = (typeof RAW_FIELDS)[number];
+
 // A stored finding as the app reads it.
 export interface Finding {
   id: string;
