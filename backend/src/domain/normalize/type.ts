@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type { FindingType } from '../finding.js';
 import type { IssueFlag } from '../issues.js';
 
@@ -15,24 +16,32 @@ const DECLARED: Record<string, FindingType> = {
   alias: 'pseudonym',
 };
 
-const OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
-const IPV4 = new RegExp(`^${OCTET}(?:\\.${OCTET}){3}$`);
 // The characters addresses use in practice, at a domain name. Anything wider lets markup such as
 // `![x](//host/p.png)@a.example` pass as an email.
 const EMAIL = /^[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const WALLET = /^0x[0-9a-f]{40}$/i;
+// Ethereum, and Bitcoin bech32 (bc1..., one case throughout) are case-insensitive. Bitcoin base58
+// (1... or 3..., no 0, O, I or l) is case-sensitive.
+const ETHEREUM = /^0x[0-9a-f]{40}$/i;
+const BITCOIN_BECH32 = /^(?:bc1[ac-hj-np-z02-9]{11,71}|BC1[AC-HJ-NP-Z02-9]{11,71})$/;
+const BITCOIN_BASE58 = /^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 // Only heuristics: usernames look like `salt_drift73`, pseudonyms like `Öökull`.
 const USERNAME = /^[\p{L}\d]+(?:[._-][\p{L}\d]+)*$/u;
 const PSEUDONYM = /^\p{Lu}\p{Ll}+$/u;
 
 // ip, email, wallet and domain have a fixed format, so the entity itself says what it is.
+// An IPv6 zone (`fe80::1%eth0`) is free text, so it is not an IP here.
 export function typeFromFormat(entity: string): FindingType | null {
-  if (IPV4.test(entity)) return 'ip';
+  if (isIP(entity) !== 0 && !entity.includes('%')) return 'ip';
   if (EMAIL.test(entity)) return 'email';
-  if (WALLET.test(entity)) return 'wallet';
+  if (isCaseInsensitiveWallet(entity) || BITCOIN_BASE58.test(entity)) return 'wallet';
   if (DOMAIN.test(entity)) return 'domain';
   return null;
+}
+
+// Wallets whose address means the same in any case, so they can be stored lowercase.
+export function isCaseInsensitiveWallet(entity: string): boolean {
+  return ETHEREUM.test(entity) || BITCOIN_BECH32.test(entity);
 }
 
 function guessNameType(entity: string): 'username' | 'pseudonym' | null {
@@ -51,7 +60,7 @@ export function declaredType(typeRaw: unknown): FindingType | null {
   return DECLARED[typeRaw.trim().toLowerCase()] ?? null;
 }
 
-// The entity's format wins over the declared type. Between username and pseudonym the
+// A format the entity has wins over the declared type. Between username and pseudonym the
 // format is only a guess, so the declared type is kept and a disagreement is flagged.
 export function resolveType(typeRaw: unknown, entity: string): { type: FindingType; issues: IssueFlag[] } {
   const declared = declaredType(typeRaw);
@@ -65,8 +74,14 @@ export function resolveType(typeRaw: unknown, entity: string): { type: FindingTy
   if (declared === 'username' || declared === 'pseudonym') {
     return { type: declared, issues: guess && guess !== declared ? ['type_mismatch'] : [] };
   }
+  if (declared === 'wallet') {
+    // Wallet formats are open-ended: another chain's address is still a wallet. A name guess is
+    // too weak to overrule that, so the declared type stays.
+    return { type: declared, issues: entity ? ['unrecognised_format'] : [] };
+  }
   if (declared) {
-    // Declared as ip/email/wallet/domain, but the entity doesn't have that format.
+    // Declared as ip/email/domain, whose valid forms are all recognised, so the entity is not one
+    // (F-10582: `IP` for zephyr_raven92).
     return { type: guess ?? 'unknown', issues: ['type_mismatch'] };
   }
   return { type: guess ?? 'unknown', issues: ['unknown_type'] };

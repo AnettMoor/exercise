@@ -28,6 +28,7 @@ export const ISSUE_TEXT: Record<IssueFlag, string> = {
   missing_entity: 'No entity',
   unknown_type: 'Type not recognised',
   type_mismatch: 'Declared type does not match the entity',
+  unrecognised_format: 'Entity is not in a known format for its declared type',
   missing_timestamp: 'No time',
   invalid_timestamp: 'Time could not be read (no UTC offset or not a date)',
   missing_case: 'No case',

@@ -19,6 +19,7 @@ export type IssueFlag =
   | 'missing_entity'
   | 'unknown_type'
   | 'type_mismatch'
+  | 'unrecognised_format'
   | 'missing_timestamp'
   | 'invalid_timestamp'
   | 'missing_case'

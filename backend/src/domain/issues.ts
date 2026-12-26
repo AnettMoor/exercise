@@ -5,6 +5,7 @@ export const ISSUE_FLAGS = [
   'missing_entity',
   'unknown_type', // type not recognised and not inferable from the entity
   'type_mismatch', // declared type contradicts the entity
+  'unrecognised_format', // declared type kept, but the entity has no format known for it
   'missing_timestamp',
   'invalid_timestamp', // no UTC offset, epoch seconds, or not a date at all
   'missing_case',

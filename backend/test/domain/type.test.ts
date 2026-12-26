@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { displayEntity } from '../../src/domain/normalize/entity.js';
 import { hasEntityFormat, resolveType } from '../../src/domain/normalize/type.js';
 
 test('type values are trimmed, lowercased and mapped to the task terms', () => {
@@ -27,6 +28,33 @@ test('a declared ip that is not an ip falls back to the name guess', () => {
   assert.deepEqual(resolveType('IP', 'zephyr_raven92'), { type: 'username', issues: ['type_mismatch'] });
 });
 
+test('IPv6 is an ip, a zoned address is not', () => {
+  for (const entity of ['2001:db8::1', '::1', 'fe80::1ff:fe23:4567:890a']) {
+    assert.deepEqual(resolveType('ipv6', entity), { type: 'ip', issues: [] }, entity);
+  }
+  assert.deepEqual(resolveType('ip', 'fe80::1%eth0'), { type: 'unknown', issues: ['type_mismatch'] });
+});
+
+test('Bitcoin addresses are wallets, also when declared as something else', () => {
+  for (const entity of ['1BoatSLRHtKNngkdXEeobR76b53LETtpyT', '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq']) {
+    assert.deepEqual(resolveType('wallet', entity), { type: 'wallet', issues: [] }, entity);
+  }
+  assert.deepEqual(resolveType('handle', '1BoatSLRHtKNngkdXEeobR76b53LETtpyT'), { type: 'wallet', issues: ['type_mismatch'] });
+});
+
+test('a declared wallet in an unknown format stays a wallet, flagged', () => {
+  // A Tron address: not a format known here, but still a wallet, not a username.
+  assert.deepEqual(resolveType('wallet', 'TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW'), { type: 'wallet', issues: ['unrecognised_format'] });
+  assert.deepEqual(resolveType('wallet', ''), { type: 'wallet', issues: [] });
+});
+
+test('only case-insensitive wallets are lowercased', () => {
+  assert.equal(displayEntity('0xC00857D691FF08D20BAB4972BB12F9C32A46A6E6', 'wallet'), '0xc00857d691ff08d20bab4972bb12f9c32a46a6e6');
+  assert.equal(displayEntity('BC1QAR0SRRR7XFKVY5L643LYDNW9RE59GTZZWF5MDQ', 'wallet'), 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq');
+  assert.equal(displayEntity('1BoatSLRHtKNngkdXEeobR76b53LETtpyT', 'wallet'), '1BoatSLRHtKNngkdXEeobR76b53LETtpyT');
+  assert.equal(displayEntity('TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW', 'wallet'), 'TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW');
+});
+
 test('pseudonym vs username is only a guess, so the declared type is kept and flagged', () => {
   assert.deepEqual(resolveType('ALIAS', 'cobalt_harbor31'), { type: 'pseudonym', issues: ['type_mismatch'] });
 });
@@ -41,7 +69,7 @@ test('an unrecognised type with an unrecognisable entity is unknown', () => {
 });
 
 test('an entity has a format when it is an ip, email, wallet, domain, username or pseudonym', () => {
-  for (const entity of ['192.0.2.4', 'harbor.lumen@flat-quill.test', '0x501e096b2c58b088b1c1cae26d604e4cdc464910', 'tundra-salt.test', 'harbor_harbor42', 'Öökull']) {
+  for (const entity of ['192.0.2.4', '2001:db8::1', 'harbor.lumen@flat-quill.test', '0x501e096b2c58b088b1c1cae26d604e4cdc464910', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'tundra-salt.test', 'harbor_harbor42', 'Öökull']) {
     assert.equal(hasEntityFormat(entity), true, entity);
   }
   for (const entity of [
