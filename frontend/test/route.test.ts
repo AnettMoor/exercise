@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_SEARCH, findingHash, parseHash, searchHash, searchPath, type SearchState } from '../src/lib/route.ts';
+import { EMPTY_SEARCH, findingHash, lastPage, parseHash, searchHash, searchPath, type SearchState } from '../src/lib/route.ts';
 
 const full: SearchState = {
   q: 'phishing "leaked chat" & 100%',
@@ -65,4 +65,14 @@ test('the API request maps the page to an offset and trims the query', () => {
 
 test('finding links by source id', () => {
   assert.deepEqual(parseHash('#/f/F-10578'), { name: 'finding', id: 'F-10578' });
+});
+
+test('pagination stops at the last page the API accepts', () => {
+  assert.equal(lastPage(0), 1);
+  assert.equal(lastPage(41), 3);
+  assert.equal(lastPage(10_020), 501);
+  assert.equal(lastPage(500_000), 501);
+  // The last page's offset is the API's maximum.
+  const path = searchPath({ ...EMPTY_SEARCH, page: lastPage(500_000) });
+  assert.equal(new URLSearchParams(path.split('?')[1]).get('offset'), '10000');
 });

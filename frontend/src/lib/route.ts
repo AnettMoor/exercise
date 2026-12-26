@@ -8,6 +8,13 @@ export const FINDING_TYPES = keysOf(TYPE_LABELS);
 const VIEWS = keysOf(VIEW_LABELS);
 const SORTS = keysOf(SORT_LABELS);
 export const PAGE_SIZE = 20;
+// The API refuses an offset past this (MAX_OFFSET in backend interfaces/shared/inputs.ts).
+const MAX_OFFSET = 10_000;
+
+// The last page the API can return for `total` results.
+export function lastPage(total: number): number {
+  return Math.max(1, Math.min(Math.ceil(total / PAGE_SIZE), Math.floor(MAX_OFFSET / PAGE_SIZE) + 1));
+}
 
 export type IssueFilter = '' | 'true' | 'false';
 

@@ -1,7 +1,7 @@
-import { PAGE_SIZE } from '../lib/route';
+import { lastPage, PAGE_SIZE } from '../lib/route';
 
 export function Pagination({ page, total, onPage }: { page: number; total: number; onPage: (page: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = lastPage(total);
   if (pages === 1) return null;
   return (
     <nav className="pagination" aria-label="Pages">
@@ -14,6 +14,7 @@ export function Pagination({ page, total, onPage }: { page: number; total: numbe
       <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>
         Next
       </button>
+      {pages * PAGE_SIZE < total && <span className="muted">Narrow the search to see the rest.</span>}
     </nav>
   );
 }
