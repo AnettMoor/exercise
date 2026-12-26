@@ -144,16 +144,56 @@ test('finding detail: a source id gives the finding, or a choice when several sh
   assert.doesNotMatch(res.text, /https?:\/\//);
 });
 
-test('finding detail: the raw record keeps everything but its sourceUrl is defanged', async () => {
+test('finding detail: the raw record keeps everything, with every URL in it defanged', async () => {
   const { repository, app } = setup();
   const finding = sampleFinding();
-  const raw = { id: 'F-10028', sourceUrl: 'data:text/html,<h1>hi</h1>', notes: '<a href="javascript:alert(1)">x</a>' };
+  const raw = {
+    id: 'F-10028',
+    sourceUrl: 'data:text/html,<h1>hi</h1>',
+    notes: '<a href="javascript:alert(1)">x</a>',
+    extra: { links: ['see https://evil.example/a'] },
+    'https://key.example': 1,
+  };
   repository.stored = { finding, raw, exactKey: 'e', dedupKey: 'd' };
   const res = await request(app).get(`/api/findings/${finding.id}`);
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.raw, { ...raw, sourceUrl: 'data[:]text/html,<h1>hi</h1>' });
+  assert.deepEqual(res.body.raw, {
+    id: 'F-10028',
+    sourceUrl: 'data[:]text/html,<h1>hi</h1>',
+    notes: '<a href="javascript[:]alert(1)">x</a>',
+    extra: { links: ['see hxxps[://]evil[.]example/a'] },
+    'hxxps[://]key[.]example': 1,
+  });
   assert.equal(res.body.finding.sourceUrl, 'hxxps[://]chat[.]example/65984');
   assert.deepEqual(res.body.copies, []);
+});
+
+test('results: URLs inside the entity and notes are defanged, and the highlights move with them', async () => {
+  const { repository, app } = setup();
+  const entity = 'http://evil.example/x';
+  const notes = 'Linked from https://evil.example/a, see profile.';
+  repository.page = {
+    total: 1,
+    items: [
+      {
+        finding: sampleFinding({ type: 'unknown', entity, notes }),
+        score: 1,
+        matchedBy: ['entity_substring', 'notes_substring'],
+        highlights: { entity: [[0, 4]], notes: [[notes.indexOf('profile'), notes.indexOf('profile') + 7]] },
+        groupSize: 1,
+      },
+    ],
+    typeCounts: { unknown: 1 },
+  };
+  const res = await request(app).get('/api/findings?q=profile');
+  const [hit] = res.body.items;
+  assert.equal(hit.finding.entity, 'hxxp[://]evil[.]example/x');
+  assert.equal(hit.finding.notes, 'Linked from hxxps[://]evil[.]example/a, see profile.');
+  // A range inside a URL covers the whole defanged URL.
+  assert.deepEqual(hit.highlights.entity, [[0, hit.finding.entity.length]]);
+  const at = hit.finding.notes.indexOf('profile');
+  assert.deepEqual(hit.highlights.notes, [[at, at + 7]]);
+  assert.doesNotMatch(res.text, /https?:\/\//);
 });
 
 test('cases and types', async () => {

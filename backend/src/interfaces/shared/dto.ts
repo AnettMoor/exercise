@@ -1,9 +1,10 @@
-// Maps findings to the response shapes REST and MCP share. Every source URL is defanged here, so
-// nothing that leaves the server can turn into a live link (README: Source links).
+// Maps findings to the response shapes REST and MCP share. Every URL is defanged here, source URLs
+// whole and URLs inside the entity and notes where they occur, so nothing that leaves the server
+// can turn into a live link (README: Source links).
 import type { CaseDto, FindingDto } from '@findings/types';
 import type { CaseSummary } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
-import { defangSourceUrl, defangUrl } from '../../domain/normalize/defang.js';
+import { defangSourceUrl, defangUrl, defangUrlsInText } from '../../domain/normalize/defang.js';
 
 // 2026-09-10T11:11:30Z; milliseconds only when the source had them.
 function zulu(date: Date): string {
@@ -18,7 +19,7 @@ export function toFindingDto(finding: Finding): FindingDto {
     sourceId: finding.sourceId,
     type: finding.type,
     typeRaw: finding.typeRaw,
-    entity: finding.entity,
+    entity: defangUrlsInText(finding.entity).text,
     caseIds: finding.caseIds,
     sourceLabel: finding.sourceLabel,
     // The one form the UI turns back into a URL, so it must undo exactly.
@@ -26,7 +27,7 @@ export function toFindingDto(finding: Finding): FindingDto {
     sourceRaw: defang(finding.sourceRaw),
     observedAt: finding.observedAt ? zulu(finding.observedAt) : null,
     observedRaw: finding.observedRaw,
-    notes: finding.notes,
+    notes: finding.notes === null ? null : defangUrlsInText(finding.notes).text,
     lang: finding.lang,
     issues: finding.issues,
     duplicateOf: finding.duplicateOf,

@@ -6,6 +6,7 @@ import { listCases } from '../../application/list-cases.js';
 import { listTypes } from '../../application/list-types.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
+import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { noStore } from '../shared/inputs.js';
 import { toCaseDto, toFindingDto } from '../shared/dto.js';
 import { defangRaw, toHitDto } from './dto.js';
@@ -50,7 +51,12 @@ export function apiRouter(repository: FindingRepository): express.Router {
     const body: FindingDetailResponse = {
       finding: toFindingDto(detail.finding),
       raw: defangRaw(detail.raw),
-      copies: detail.copies.map((copy) => ({ ...copy, finding: toFindingDto(copy.finding) })),
+      // Differing field names are keys of the raw record, so they are defanged like it.
+      copies: detail.copies.map((copy) => ({
+        ...copy,
+        finding: toFindingDto(copy.finding),
+        differences: copy.differences.map((name) => defangUrlsInText(name).text),
+      })),
       related: detail.related.map(toFindingDto),
     };
     res.json(body);
