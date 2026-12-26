@@ -1,7 +1,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../src/infrastructure/config.js';
-import { migrate, readMigrations, type Migration } from '../../src/infrastructure/postgres/migrate.js';
+import { applyFunctions, migrate, readFunctions, readMigrations, type Migration, type SqlFile } from '../../src/infrastructure/postgres/migrate.js';
 import { createTestDatabase, type TestDatabase } from './test-database.js';
 
 let db: TestDatabase;
@@ -62,6 +62,34 @@ describe('migrations', () => {
 
   test('an applied migration missing on disk is rejected', async () => {
     await assert.rejects(migrate(db.pool, migrations.slice(1)), /missing on disk/);
+  });
+});
+
+describe('search functions', () => {
+  let functions: SqlFile[];
+  const likeEscape = async () => (await db.pool.query<{ v: string }>("SELECT like_escape('a_b') AS v")).rows[0]!.v;
+
+  before(async () => {
+    functions = await readFunctions(loadConfig().functionsDir);
+  });
+
+  test('first run applies every file, second run nothing', async () => {
+    assert.deepEqual(await applyFunctions(db.pool, functions), functions.map((f) => f.name));
+    assert.deepEqual(await applyFunctions(db.pool, functions), []);
+  });
+
+  test('a changed file is applied again and its definition is the one in use', async () => {
+    const edited = functions.map((f) => (f.name === '001_like_escape' ? { ...f, sql: f.sql.replace('RETURN replace(', "RETURN 'x' || replace("), checksum: 'edited' } : f));
+    assert.deepEqual(await applyFunctions(db.pool, edited), ['001_like_escape']);
+    assert.equal(await likeEscape(), 'xa\\_b');
+    assert.deepEqual(await applyFunctions(db.pool, functions), ['001_like_escape']);
+    assert.equal(await likeEscape(), 'a\\_b');
+  });
+
+  test('a failing file names itself and changes nothing', async () => {
+    const broken = functions.map((f) => (f.name === '001_like_escape' ? { ...f, sql: `${f.sql}\nSELECT broken(;`, checksum: 'broken' } : f));
+    await assert.rejects(applyFunctions(db.pool, broken), /Function file 001_like_escape failed/);
+    assert.deepEqual(await applyFunctions(db.pool, functions), []);
   });
 });
 

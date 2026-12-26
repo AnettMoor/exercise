@@ -5,19 +5,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { importFindings } from '../../src/application/import-findings.js';
 import { cleanFinding } from '../../src/domain/normalize/finding.js';
-import { loadConfig } from '../../src/infrastructure/config.js';
 import { JsonFindingSource } from '../../src/infrastructure/json-finding-source.js';
 import { PostgresFindingRepository } from '../../src/infrastructure/postgres/finding-repository.js';
-import { migrate, readMigrations } from '../../src/infrastructure/postgres/migrate.js';
-import { createTestDatabase, type TestDatabase } from './test-database.js';
+import { createMigratedDatabase, type TestDatabase } from './test-database.js';
 
 let db: TestDatabase;
 let repository: PostgresFindingRepository;
 let dir: string;
 
 before(async () => {
-  db = await createTestDatabase();
-  await migrate(db.pool, await readMigrations(loadConfig().migrationsDir));
+  db = await createMigratedDatabase();
   repository = new PostgresFindingRepository(db.pool);
   dir = await mkdtemp(path.join(tmpdir(), 'findings-ingest-'));
 });

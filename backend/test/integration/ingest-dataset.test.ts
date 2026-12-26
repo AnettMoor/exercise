@@ -7,8 +7,7 @@ import { importFindings, type ImportReport } from '../../src/application/import-
 import { loadConfig } from '../../src/infrastructure/config.js';
 import { JsonFindingSource } from '../../src/infrastructure/json-finding-source.js';
 import { PostgresFindingRepository } from '../../src/infrastructure/postgres/finding-repository.js';
-import { migrate, readMigrations } from '../../src/infrastructure/postgres/migrate.js';
-import { createTestDatabase, type TestDatabase } from './test-database.js';
+import { createMigratedDatabase, type TestDatabase } from './test-database.js';
 
 const config = loadConfig();
 const skip = existsSync(config.dataPath) ? false : `dataset not found at ${config.dataPath}`;
@@ -18,8 +17,7 @@ describe('real dataset', { skip }, () => {
   let report: ImportReport;
 
   before(async () => {
-    db = await createTestDatabase();
-    await migrate(db.pool, await readMigrations(config.migrationsDir));
+    db = await createMigratedDatabase();
     report = await importFindings({
       source: new JsonFindingSource(config.dataPath),
       repository: new PostgresFindingRepository(db.pool),

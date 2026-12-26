@@ -8,6 +8,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Relative to the working directory, which is backend/ when run through npm.
   MIGRATIONS_DIR: z.string().min(1).default('../database/migrations'),
+  FUNCTIONS_DIR: z.string().min(1).default('../database/functions'),
   DATA_PATH: z.string().min(1).default('../database/findings.json'),
   GLOSSARY_PATH: z.string().min(1).default('../database/glossary.json'),
   // The built frontend. Without it the API still runs, and the UI is served by Vite in development.
@@ -37,6 +38,7 @@ export interface Config {
   port: number;
   logLevel: z.infer<typeof envSchema>['LOG_LEVEL'];
   migrationsDir: string;
+  functionsDir: string;
   dataPath: string;
   glossaryPath: string;
   staticDir: string;
@@ -57,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     PORT,
     LOG_LEVEL,
     MIGRATIONS_DIR,
+    FUNCTIONS_DIR,
     DATA_PATH,
     GLOSSARY_PATH,
     STATIC_DIR,
@@ -71,6 +74,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: PORT,
     logLevel: LOG_LEVEL,
     migrationsDir: path.resolve(MIGRATIONS_DIR),
+    functionsDir: path.resolve(FUNCTIONS_DIR),
     dataPath: path.resolve(DATA_PATH),
     glossaryPath: path.resolve(GLOSSARY_PATH),
     staticDir: path.resolve(STATIC_DIR),

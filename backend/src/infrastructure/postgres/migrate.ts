@@ -3,6 +3,13 @@ import path from 'node:path';
 import type pg from 'pg';
 import { sha256 } from '../../domain/normalize/hash.js';
 import { LOCK_KEYS } from './lock-keys.js';
+import { withTransaction } from './transaction.js';
+
+export interface SqlFile {
+  name: string; // the file name without .sql, e.g. 001_extensions
+  sql: string;
+  checksum: string;
+}
 
 export interface Migration {
   version: string;
@@ -12,19 +19,25 @@ export interface Migration {
 
 const FILE_PATTERN = /^(\d{3})_[a-z0-9_]+\.sql$/;
 
-export async function readMigrations(dir: string): Promise<Migration[]> {
+// The .sql files in `dir`, in order of their number.
+async function readSqlFiles(dir: string): Promise<SqlFile[]> {
   const files = (await readdir(dir)).filter((file) => file.endsWith('.sql')).sort();
-  const migrations: Migration[] = [];
+  const result: SqlFile[] = [];
   for (const file of files) {
     if (!FILE_PATTERN.test(file)) {
-      throw new Error(`Migration file name must look like 001_name.sql: ${file}`);
+      throw new Error(`SQL file name must look like 001_name.sql: ${path.join(dir, file)}`);
     }
     const sql = await readFile(path.join(dir, file), 'utf8');
-    const checksum = sha256(sql);
-    migrations.push({ version: file.replace(/\.sql$/, ''), sql, checksum });
+    result.push({ name: file.replace(/\.sql$/, ''), sql, checksum: sha256(sql) });
   }
-  return migrations;
+  return result;
 }
+
+export async function readMigrations(dir: string): Promise<Migration[]> {
+  return (await readSqlFiles(dir)).map(({ name, sql, checksum }) => ({ version: name, sql, checksum }));
+}
+
+export const readFunctions = readSqlFiles;
 
 // Applies pending migrations in order, each in its own transaction.
 // Applied migrations must not change: an edited or missing file is an error, not a silent skip.
@@ -84,4 +97,42 @@ export async function migrate(pool: pg.Pool, migrations: Migration[]): Promise<s
     });
     client.release(broken);
   }
+}
+
+// Search functions live in database/functions/, one current definition per file, and are applied
+// again whenever a file changes. Only functions nothing stored depends on belong there. A
+// generated column, index or trigger keeps what the old definition computed, so f_unaccent,
+// finding_document and glossary_key stay in migrations, and changing one takes a migration that
+// also rewrites what was stored.
+// Every file is applied, in order, in one transaction, so a file may use the ones before it. A file
+// removed from the directory leaves its function in place; drop it in a migration.
+// Returns the files that were new or changed.
+export async function applyFunctions(pool: pg.Pool, files: SqlFile[]): Promise<string[]> {
+  return withTransaction(pool, LOCK_KEYS.migrate, async (client) => {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_functions (
+        name       text PRIMARY KEY,
+        checksum   text NOT NULL,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )`);
+    const { rows } = await client.query<{ name: string; checksum: string }>('SELECT name, checksum FROM schema_functions');
+    const stored = new Map(rows.map((row) => [row.name, row.checksum]));
+    const changed = files.filter((file) => stored.get(file.name) !== file.checksum).map((file) => file.name);
+    const removed = [...stored.keys()].some((name) => !files.some((file) => file.name === name));
+    if (changed.length === 0 && !removed) return [];
+
+    for (const file of files) {
+      try {
+        await client.query(file.sql);
+      } catch (error) {
+        throw new Error(`Function file ${file.name} failed`, { cause: error });
+      }
+    }
+    await client.query('DELETE FROM schema_functions');
+    await client.query('INSERT INTO schema_functions (name, checksum) SELECT * FROM unnest($1::text[], $2::text[])', [
+      files.map((file) => file.name),
+      files.map((file) => file.checksum),
+    ]);
+    return changed;
+  });
 }
