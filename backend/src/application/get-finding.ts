@@ -1,4 +1,5 @@
 import type { Finding } from '../domain/finding.js';
+import { parseSourceId } from '../domain/normalize/source-id.js';
 import { rawDifferences } from '../domain/search/differences.js';
 import type { FindingRepository } from './ports.js';
 
@@ -42,13 +43,15 @@ export async function getFinding(
   return { finding: stored.finding, raw: stored.raw, copies, related };
 }
 
-// The id in the source file is not unique (F-10578, F-10401), so this returns a list.
+// The id in the source file is not unique (F-10578, F-10401), so this returns a list. It may be
+// written in any spelling the search box accepts (f10578, 10578); other ids are matched as given,
+// ignoring case.
 export async function findBySourceId(
   repository: Pick<FindingRepository, 'findBySourceId'>,
   sourceId: string,
 ): Promise<Finding[]> {
   const trimmed = sourceId.trim();
-  return trimmed ? repository.findBySourceId(trimmed) : [];
+  return trimmed ? repository.findBySourceId(parseSourceId(trimmed) ?? trimmed) : [];
 }
 
 // A finding id (UUID) or a source id. Our id names one finding; a source id may name several.

@@ -101,7 +101,7 @@ export interface FindingRepository {
   getById(id: string): Promise<StoredFinding | null>;
   getCopyGroup(dedupKey: string): Promise<StoredFinding[]>;
   getRelated(finding: StoredFinding, limit: number): Promise<Finding[]>;
-  findBySourceId(sourceId: string): Promise<Finding[]>;
+  findBySourceId(sourceId: string): Promise<Finding[]>; // ignoring case
   countTypes(): Promise<TypeCounts>; // all findings, by type
   listCases(): Promise<CaseList>;
 }

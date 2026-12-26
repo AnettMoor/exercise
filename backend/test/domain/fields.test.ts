@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCaseId, parseCaseIds } from '../../src/domain/normalize/case-id.js';
+import { parseSourceId } from '../../src/domain/normalize/source-id.js';
 import { displayEntity, trimEntity } from '../../src/domain/normalize/entity.js';
 import { describeInstructions } from '../../src/domain/normalize/instructions.js';
 import { cleanNotes } from '../../src/domain/normalize/notes.js';
@@ -17,6 +18,11 @@ test('case ids: C-104, c-104 and c104 are the same case', () => {
   for (const spelling of ['C-104', 'c-104', 'c104', 'C104', ' c-104 ']) assert.equal(parseCaseId(spelling), 'C-104');
   for (const other of ['104', 'case 104', 'C-', 'C--104', 'C-10a']) assert.equal(parseCaseId(other), null);
   assert.deepEqual(parseCaseIds('c117'), { caseIds: ['C-117'], issues: [] });
+});
+
+test('source ids: F-10578, f-10578, f10578 and 10578 are the same id', () => {
+  for (const spelling of ['F-10578', 'f-10578', 'f10578', 'F10578', '10578', ' F-10578 ']) assert.equal(parseSourceId(spelling), 'f-10578');
+  for (const other of ['F-', 'F--10578', 'F-10578a', 'G-10578', 'C-104', '']) assert.equal(parseSourceId(other), null);
 });
 
 test('case ids: invalid values are dropped and flagged, repeats collapse', () => {

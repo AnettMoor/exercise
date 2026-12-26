@@ -113,9 +113,11 @@ describe('MCP on the real dataset', { skip }, () => {
     }
   });
 
-  test('duplicate source ids return both findings', async () => {
-    const res = await call('get_finding', { id: 'F-10578' });
-    assert.equal(res.body.result.structuredContent.findings.length, 2);
+  test('duplicate source ids return both findings, in any spelling', async () => {
+    for (const id of ['F-10578', 'f-10578', 'f10401', '10401']) {
+      const res = await call('get_finding', { id });
+      assert.equal(res.body.result.structuredContent.findings.length, 2, id);
+    }
   });
 
   test('list_cases', async () => {

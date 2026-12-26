@@ -10,6 +10,7 @@ import type {
 import type { Finding, FindingType, Language, Range, TypeCounts } from '../../domain/finding.js';
 import type { IssueFlag } from '../../domain/issues.js';
 import { parseCaseId } from '../../domain/normalize/case-id.js';
+import { parseSourceId } from '../../domain/normalize/source-id.js';
 import { MARK_END, MARK_START, mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
 import type { ParsedQuery } from '../../domain/search/query.js';
 
@@ -105,14 +106,12 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
   const { rows } = await pool.query<{
     qn: string;
     qn_length: number;
-    source_id: string | null;
     tsq: string | null;
     phrase_tsq: string | null;
     words: { tsq: string; terms: string[] }[];
   }>(
     `SELECT lower(f_unaccent($1::text)) AS qn,
             length(lower(f_unaccent($1::text)))::int AS qn_length,
-            'f-' || substring(lower($1::text) FROM '^(?:f-?)?(\\d+)$') AS source_id,
             search_tsquery($2::text[], $3::text[])::text AS tsq,
             search_tsquery('{}', $3::text[])::text AS phrase_tsq,
             coalesce((
@@ -129,7 +128,7 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
     qn: row.qn,
     qnLength: row.qn_length,
     caseId: parseCaseId(query.text),
-    sourceId: row.source_id,
+    sourceId: parseSourceId(query.text),
     tsq: row.tsq,
     phraseTsq: row.phrase_tsq,
     words: row.words,
@@ -477,7 +476,7 @@ export async function getRelated(pool: pg.Pool, stored: StoredFinding, limit: nu
 
 export async function findBySourceId(pool: pg.Pool, sourceId: string): Promise<Finding[]> {
   const { rows } = await pool.query<FindingRow>(
-    `SELECT ${FINDING_COLUMNS} FROM findings f WHERE f.source_id = $1 ORDER BY f.ingested_at, f.id`,
+    `SELECT ${FINDING_COLUMNS} FROM findings f WHERE lower(f.source_id) = lower($1) ORDER BY f.ingested_at, f.id`,
     [sourceId],
   );
   return rows.map(toFinding);

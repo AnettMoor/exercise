@@ -61,7 +61,7 @@ export class FakeRepository implements FindingRepository {
   }
 
   async findBySourceId(sourceId: string): Promise<Finding[]> {
-    return this.sourceIdMatches.filter((finding) => finding.sourceId === sourceId);
+    return this.sourceIdMatches.filter((finding) => finding.sourceId.toLowerCase() === sourceId.toLowerCase());
   }
 
   async countTypes(): Promise<TypeCounts> {

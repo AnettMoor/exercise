@@ -214,8 +214,10 @@ test('a source id can be searched without its F-, like a case id without its C-'
   }
 });
 
-test('lookup by source id', async () => {
-  assert.deepEqual((await findBySourceId(repository, 'F-3')).map((f) => f.entity), ['Öökull']);
+test('lookup by source id, in any spelling the search box accepts', async () => {
+  for (const spelling of ['F-3', 'f-3', 'f3', '3']) {
+    assert.deepEqual((await findBySourceId(repository, spelling)).map((f) => f.entity), ['Öökull'], spelling);
+  }
   assert.deepEqual(await findBySourceId(repository, 'F-999'), []);
 });
 

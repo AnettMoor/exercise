@@ -81,7 +81,7 @@ const detailRepository: Pick<FindingRepository, 'getById' | 'getCopyGroup' | 'ge
   getById: async (id) => (id === ORIGINAL_ID ? original : null),
   getCopyGroup: async () => [original, exactCopy, nearCopy],
   getRelated: async () => [],
-  findBySourceId: async (sourceId) => (sourceId === 'F-10028' ? [original.finding] : []),
+  findBySourceId: async (sourceId) => (sourceId.toLowerCase() === 'f-10028' ? [original.finding] : []),
 };
 
 test('a finding comes with its copies, marked exact or near, with the fields that differ', async () => {
@@ -103,7 +103,9 @@ test('an unknown or malformed id gives null without querying', async () => {
   assert.equal(await getFinding({ ...detailRepository, getById: async () => assert.fail('queried') }, "1' OR '1'='1"), null);
 });
 
-test('source id lookup is trimmed and returns a list', async () => {
-  assert.equal((await findBySourceId(detailRepository, ' F-10028 ')).length, 1);
+test('source id lookup is trimmed, takes the search box spellings and returns a list', async () => {
+  for (const spelling of [' F-10028 ', 'f-10028', 'f10028', '10028']) {
+    assert.equal((await findBySourceId(detailRepository, spelling)).length, 1, spelling);
+  }
   assert.deepEqual(await findBySourceId(detailRepository, '   '), []);
 });
