@@ -10,6 +10,8 @@ const envSchema = z.object({
   MIGRATIONS_DIR: z.string().min(1).default('../database/migrations'),
   DATA_PATH: z.string().min(1).default('../database/findings.json'),
   GLOSSARY_PATH: z.string().min(1).default('../database/glossary.json'),
+  // The built frontend. Without it the API still runs, and the UI is served by Vite in development.
+  STATIC_DIR: z.string().min(1).default('../frontend/dist'),
   // Longest a query from the API may run before Postgres cancels it.
   STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(5000),
   // MCP tool calls allowed per client address per minute.
@@ -37,6 +39,7 @@ export interface Config {
   migrationsDir: string;
   dataPath: string;
   glossaryPath: string;
+  staticDir: string;
   allowedOrigins: string[];
   allowedHosts: string[];
   statementTimeoutMs: number;
@@ -56,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     MIGRATIONS_DIR,
     DATA_PATH,
     GLOSSARY_PATH,
+    STATIC_DIR,
     STATEMENT_TIMEOUT_MS,
     MCP_CALLS_PER_MINUTE,
     ALLOWED_ORIGINS,
@@ -69,6 +73,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     migrationsDir: path.resolve(MIGRATIONS_DIR),
     dataPath: path.resolve(DATA_PATH),
     glossaryPath: path.resolve(GLOSSARY_PATH),
+    staticDir: path.resolve(STATIC_DIR),
     allowedOrigins: ALLOWED_ORIGINS ?? [`http://${HOST}:${PORT}`, `http://localhost:${PORT}`],
     allowedHosts: ALLOWED_HOSTS ?? ['127.0.0.1', 'localhost', '[::1]'],
     statementTimeoutMs: STATEMENT_TIMEOUT_MS,

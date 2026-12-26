@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
@@ -15,6 +16,29 @@ export interface AppDeps {
   allowedOrigins: string[]; // browser origins that may call /mcp
   allowedHosts: string[]; // host names the app answers to, without ports
   mcpCallsPerMinute?: number; // per client address
+  staticDir?: string; // the built frontend, served at /
+}
+
+// The built page loads only its own script and stylesheet, so everything is limited to 'self'.
+// upgrade-insecure-requests is off because the app is served over plain http on localhost,
+// where Safari would upgrade the asset requests to https and fail to load them.
+const CSP_DIRECTIVES = {
+  'font-src': ["'self'"],
+  'frame-ancestors': ["'none'"],
+  'img-src': ["'self'"],
+  'style-src': ["'self'"],
+  'upgrade-insecure-requests': null,
+};
+
+// Vite puts a content hash in every file name under assets/, so those never change.
+// index.html names the current ones and must be checked on every load.
+function serveFrontend(staticDir: string): express.Handler {
+  const assets = path.join(path.resolve(staticDir), 'assets') + path.sep;
+  return express.static(staticDir, {
+    setHeaders: (res, filePath) => {
+      res.set('Cache-Control', filePath.startsWith(assets) ? 'public, max-age=31536000, immutable' : 'no-cache');
+    },
+  });
 }
 
 export function createApp({
@@ -24,6 +48,7 @@ export function createApp({
   allowedOrigins,
   allowedHosts,
   mcpCallsPerMinute = 60,
+  staticDir,
 }: AppDeps): express.Express {
   const app = express();
 
@@ -38,7 +63,7 @@ export function createApp({
     res.status(403).json(body);
   });
 
-  app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES }, referrerPolicy: { policy: 'no-referrer' } }));
   app.use(pinoHttp({ logger }));
 
   app.get('/healthz', async (_req, res) => {
@@ -49,6 +74,8 @@ export function createApp({
 
   app.use('/api', apiRouter(repository));
   app.use('/mcp', mcpRouter(repository, allowedOrigins, mcpCallsPerMinute));
+  // The UI routes with the URL hash, so only real files are served and there is no fallback to index.html.
+  if (staticDir) app.use(serveFrontend(staticDir));
 
   app.use((_req, res) => {
     const body: ErrorResponse = { error: { code: 'not_found', message: 'No such endpoint' } };

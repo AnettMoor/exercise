@@ -1,4 +1,6 @@
 // Composition root: builds the adapters and hands them to the entry points.
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { pino } from 'pino';
 import { loadConfig } from './infrastructure/config.js';
 import { PostgresFindingRepository } from './infrastructure/postgres/finding-repository.js';
@@ -10,6 +12,9 @@ const logger = pino({ level: config.logLevel });
 const pool = createPool(config.databaseUrl, (error) => logger.error(error, 'idle database client failed'), config.statementTimeoutMs);
 
 const repository = new PostgresFindingRepository(pool);
+// In development the frontend is usually not built and Vite serves it instead.
+const hasFrontend = existsSync(path.join(config.staticDir, 'index.html'));
+if (!hasFrontend) logger.warn(`no frontend build in ${config.staticDir}, serving the API only`);
 const app = createApp({
   logger,
   checkDatabase: () => pingDatabase(pool),
@@ -17,6 +22,7 @@ const app = createApp({
   allowedOrigins: config.allowedOrigins,
   allowedHosts: config.allowedHosts,
   mcpCallsPerMinute: config.mcpCallsPerMinute,
+  staticDir: hasFrontend ? config.staticDir : undefined,
 });
 
 const server = app.listen(config.port, config.host, (error) => {
