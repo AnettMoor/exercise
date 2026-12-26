@@ -7,9 +7,9 @@ import { FakeRepository, sampleFinding } from './fake-repository.js';
 
 const logger = pino({ level: 'silent' });
 
-function setup() {
+function setup(options: { apiSearchesPerMinute?: number; trustProxy?: string } = {}) {
   const repository = new FakeRepository();
-  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [], allowedHosts: ['127.0.0.1'] });
+  const app = createApp({ logger, checkDatabase: async () => true, repository, allowedOrigins: [], allowedHosts: ['127.0.0.1'], ...options });
   return { repository, app };
 }
 
@@ -236,4 +236,27 @@ test('an internal error gives a generic 500 without details', async () => {
   assert.equal(res.status, 500);
   assert.deepEqual(res.body, { error: { code: 'internal', message: 'Internal error' } });
   assert.doesNotMatch(res.text, /5432|secret/);
+});
+
+test('searches past the limit get 429 with Retry-After; other routes are not limited', async () => {
+  const { app } = setup({ apiSearchesPerMinute: 2 });
+  await request(app).get('/api/findings').expect(200);
+  await request(app).get('/api/findings?q=phishing').expect(200);
+  const res = await request(app).get('/api/findings');
+  assert.equal(res.status, 429);
+  assert.equal(res.body.error.code, 'rate_limited');
+  assert.match(res.headers['retry-after'] ?? '', /^\d+$/);
+  await request(app).get('/api/types').expect(200);
+});
+
+test('X-Forwarded-For is ignored unless the proxy is trusted', async () => {
+  const direct = setup({ apiSearchesPerMinute: 1 }).app;
+  await request(direct).get('/api/findings').set('X-Forwarded-For', '203.0.113.1').expect(200);
+  // A client cannot dodge the limit by making up an address.
+  await request(direct).get('/api/findings').set('X-Forwarded-For', '203.0.113.2').expect(429);
+
+  const proxied = setup({ apiSearchesPerMinute: 1, trustProxy: 'loopback' }).app;
+  await request(proxied).get('/api/findings').set('X-Forwarded-For', '203.0.113.1').expect(200);
+  await request(proxied).get('/api/findings').set('X-Forwarded-For', '203.0.113.2').expect(200);
+  await request(proxied).get('/api/findings').set('X-Forwarded-For', '203.0.113.1').expect(429);
 });

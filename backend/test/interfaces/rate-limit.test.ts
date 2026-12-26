@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRateLimiter } from '../../src/interfaces/mcp/rate-limit.js';
+import { createRateLimiter } from '../../src/interfaces/shared/rate-limit.js';
 
 test('allows the limit per client per minute, then refuses until the window ends', () => {
   let time = 0;

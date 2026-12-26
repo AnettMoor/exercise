@@ -22,6 +22,8 @@ const app = createApp({
   allowedOrigins: config.allowedOrigins,
   allowedHosts: config.allowedHosts,
   mcpCallsPerMinute: config.mcpCallsPerMinute,
+  apiSearchesPerMinute: config.apiSearchesPerMinute,
+  trustProxy: config.trustProxy,
   staticDir: hasFrontend ? config.staticDir : undefined,
 });
 

@@ -17,6 +17,16 @@ const envSchema = z.object({
   STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(5000),
   // MCP tool calls allowed per client address per minute.
   MCP_CALLS_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
+  // REST searches allowed per client address per minute. The UI searches as you type.
+  API_SEARCHES_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(600),
+  // Express `trust proxy`: true, a number of hops, or proxy addresses such as `loopback`. Unset
+  // when clients connect directly.
+  TRUST_PROXY: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => (value === 'true' ? true : value === 'false' ? false : /^\d+$/.test(value) ? Number(value) : value))
+    .optional(),
   // Browser origins allowed to call /mcp, comma separated. Defaults to the app's own origin.
   ALLOWED_ORIGINS: z
     .string()
@@ -46,6 +56,8 @@ export interface Config {
   allowedHosts: string[];
   statementTimeoutMs: number;
   mcpCallsPerMinute: number;
+  apiSearchesPerMinute: number;
+  trustProxy: boolean | number | string | undefined;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -65,6 +77,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     STATIC_DIR,
     STATEMENT_TIMEOUT_MS,
     MCP_CALLS_PER_MINUTE,
+    API_SEARCHES_PER_MINUTE,
+    TRUST_PROXY,
     ALLOWED_ORIGINS,
     ALLOWED_HOSTS,
   } = result.data;
@@ -82,5 +96,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowedHosts: ALLOWED_HOSTS ?? ['127.0.0.1', 'localhost', '[::1]'],
     statementTimeoutMs: STATEMENT_TIMEOUT_MS,
     mcpCallsPerMinute: MCP_CALLS_PER_MINUTE,
+    apiSearchesPerMinute: API_SEARCHES_PER_MINUTE,
+    trustProxy: TRUST_PROXY,
   };
 }

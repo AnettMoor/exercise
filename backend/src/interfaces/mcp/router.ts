@@ -5,7 +5,7 @@ import express from 'express';
 import type { FindingRepository } from '../../application/ports.js';
 import { isRecord } from '../../domain/values.js';
 import { noStore } from '../shared/inputs.js';
-import { createRateLimiter, type RateLimiter } from './rate-limit.js';
+import { createRateLimiter, type RateLimiter } from '../shared/rate-limit.js';
 import { toolError } from './results.js';
 import { callTool, TOOL_LIST } from './tools.js';
 

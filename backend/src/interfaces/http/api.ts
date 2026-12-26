@@ -8,16 +8,32 @@ import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
 import { noStore } from '../shared/inputs.js';
+import { createRateLimiter } from '../shared/rate-limit.js';
 import { toCaseDto, toFindingDto } from '../shared/dto.js';
 import { defangRaw, toHitDto } from './dto.js';
 import { findingIdParams, searchParams, toSearchRequest } from './params.js';
 
-export function apiRouter(repository: FindingRepository): express.Router {
+export function apiRouter(repository: FindingRepository, searchesPerMinute: number): express.Router {
   const router = express.Router();
+  const limiter = createRateLimiter(searchesPerMinute);
 
   router.use(noStore);
 
-  router.get('/findings', async (req, res) => {
+  // Search is the one expensive route, so it is limited like MCP tool calls. The UI sends one
+  // request per pause in typing, so the default is generous.
+  const limitSearches: express.RequestHandler = (req, res, next) => {
+    const { allowed, retryAfterSeconds } = limiter.take(req.ip ?? 'unknown');
+    if (allowed) {
+      next();
+      return;
+    }
+    res.log.warn('search rate limited');
+    res.set('Retry-After', String(retryAfterSeconds));
+    const body: ErrorResponse = { error: { code: 'rate_limited', message: `Too many searches. Try again in ${retryAfterSeconds} seconds.` } };
+    res.status(429).json(body);
+  };
+
+  router.get('/findings', limitSearches, async (req, res) => {
     const request = toSearchRequest(searchParams.parse(req.query));
     const page = await searchFindings(repository, request);
     const body: SearchResponse = {

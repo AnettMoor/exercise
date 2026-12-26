@@ -16,6 +16,9 @@ export interface AppDeps {
   allowedOrigins: string[]; // browser origins that may call /mcp
   allowedHosts: string[]; // host names the app answers to, without ports
   mcpCallsPerMinute?: number; // per client address
+  apiSearchesPerMinute?: number; // per client address
+  // Express's `trust proxy`: unset when clients connect directly, so req.ip is the socket address.
+  trustProxy?: boolean | number | string;
   staticDir?: string; // the built frontend, served at /
 }
 
@@ -48,9 +51,14 @@ export function createApp({
   allowedOrigins,
   allowedHosts,
   mcpCallsPerMinute = 60,
+  apiSearchesPerMinute = 600,
+  trustProxy,
   staticDir,
 }: AppDeps): express.Express {
   const app = express();
+  // Behind a proxy, req.ip (rate limits) and req.hostname (the host check) come from the
+  // X-Forwarded-* headers it sets, so only a proxy named here may set them.
+  if (trustProxy !== undefined) app.set('trust proxy', trustProxy);
 
   // DNS rebinding: a website can point its own name at 127.0.0.1 and then read the API as if it
   // were same-origin. Its requests still carry its own name in Host, so only known names pass.
@@ -72,7 +80,7 @@ export function createApp({
     res.status(dbOk ? 200 : 503).json(body);
   });
 
-  app.use('/api', apiRouter(repository));
+  app.use('/api', apiRouter(repository, apiSearchesPerMinute));
   app.use('/mcp', mcpRouter(repository, allowedOrigins, mcpCallsPerMinute));
   // The UI routes with the URL hash, so only real files are served and there is no fallback to index.html.
   if (staticDir) app.use(serveFrontend(staticDir));

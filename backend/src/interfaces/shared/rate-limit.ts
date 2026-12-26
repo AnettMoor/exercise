@@ -1,4 +1,4 @@
-// Counts tool calls per client in fixed one-minute windows, in memory. Enough for one instance
+// Counts calls per client in fixed one-minute windows, in memory. Enough for one instance
 // on localhost; several instances would need a shared store such as Postgres or Redis.
 export interface RateLimiter {
   // Records one call by `key` and says whether it is within the limit.
