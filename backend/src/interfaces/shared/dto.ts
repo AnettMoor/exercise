@@ -12,22 +12,24 @@ function zulu(date: Date): string {
 }
 
 const defang = (value: string | null) => (value === null ? null : defangUrl(value));
+// Free text a source wrote, with any URL inside it defanged.
+const defangText = (value: string) => defangUrlsInText(value).text;
 
 export function toFindingDto(finding: Finding): FindingDto {
   return {
     id: finding.id,
-    sourceId: finding.sourceId,
+    sourceId: defangText(finding.sourceId),
     type: finding.type,
-    typeRaw: finding.typeRaw,
-    entity: defangUrlsInText(finding.entity).text,
+    typeRaw: defangText(finding.typeRaw),
+    entity: defangText(finding.entity),
     caseIds: finding.caseIds,
     sourceLabel: finding.sourceLabel,
     // The one form the UI turns back into a URL, so it must undo exactly.
     sourceUrl: finding.sourceUrl === null ? null : defangSourceUrl(finding.sourceUrl),
     sourceRaw: defang(finding.sourceRaw),
     observedAt: finding.observedAt ? zulu(finding.observedAt) : null,
-    observedRaw: finding.observedRaw,
-    notes: finding.notes === null ? null : defangUrlsInText(finding.notes).text,
+    observedRaw: finding.observedRaw === null ? null : defangText(finding.observedRaw),
+    notes: finding.notes === null ? null : defangText(finding.notes),
     lang: finding.lang,
     issues: finding.issues,
     duplicateOf: finding.duplicateOf,
