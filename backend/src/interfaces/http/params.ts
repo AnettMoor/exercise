@@ -5,7 +5,7 @@ import { SEARCH_SORTS, SEARCH_VIEWS } from '../../application/ports.js';
 import { DEFAULT_LIMIT, MAX_LIMIT, type SearchRequest } from '../../application/search-findings.js';
 import { FINDING_TYPES } from '../../domain/finding.js';
 import { ISSUE_FLAGS } from '../../domain/issues.js';
-import { MAX_OFFSET, caseFilter, findingId, fromBeforeTo, instant, queryText, sourceHost } from '../shared/inputs.js';
+import { MAX_OFFSET, caseFilter, findingId, fromBeforeTo, instant, queryText, sourceHost, sourceIdFilter } from '../shared/inputs.js';
 
 const integer = (min: number, max: number) =>
   z
@@ -26,7 +26,7 @@ export const searchParams = fromBeforeTo(
     type: typeList.optional(),
     case: caseFilter.optional(),
     source: sourceHost.optional(),
-    sourceId: z.string().trim().min(1).max(100).optional(),
+    sourceId: sourceIdFilter.optional(),
     from: instant(false).optional(),
     to: instant(true).optional(),
     hasIssues: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),

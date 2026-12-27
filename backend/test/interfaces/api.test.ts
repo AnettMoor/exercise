@@ -53,7 +53,19 @@ test('case accepts C-104, c-104 and c104 and passes C-104 on', async () => {
 test('lookup by source id goes through the same search', async () => {
   const { repository, app } = setup();
   await request(app).get('/api/findings?sourceId=%20F-10578%20').expect(200);
-  assert.equal(repository.criteria?.filters.sourceId, 'F-10578');
+  assert.equal(repository.criteria?.filters.sourceId, 'f-10578');
+});
+
+test('the source id and source host filters accept the spellings search does', async () => {
+  const { repository, app } = setup();
+  for (const spelling of ['f10578', '10578', 'F-10578']) {
+    await request(app).get(`/api/findings?sourceId=${spelling}`).expect(200);
+    assert.equal(repository.criteria?.filters.sourceId, 'f-10578');
+  }
+  await request(app).get('/api/findings?sourceId=X-7').expect(200);
+  assert.equal(repository.criteria?.filters.sourceId, 'X-7');
+  await request(app).get('/api/findings?source=%20Chat.Example%20').expect(200);
+  assert.equal(repository.criteria?.filters.source, 'chat.example');
 });
 
 test('invalid parameters give 400 with details, and the repository is not called', async () => {

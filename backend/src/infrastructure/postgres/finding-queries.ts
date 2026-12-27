@@ -141,7 +141,7 @@ function filterConditions(criteria: SearchCriteria, params: Params): string[] {
   if (filters.caseId === null) where.push(IN_NO_CASE);
   else if (filters.caseId !== undefined) where.push(inCase(params.add(filters.caseId)));
   if (filters.source !== undefined) where.push(`f.source_label = ${params.add(filters.source)}`);
-  if (filters.sourceId !== undefined) where.push(`f.source_id = ${params.add(filters.sourceId)}`);
+  if (filters.sourceId !== undefined) where.push(`lower(f.source_id) = lower(${params.add(filters.sourceId)})`);
   if (filters.from) where.push(`f.observed_at >= ${params.add(filters.from)}`);
   if (filters.to) where.push(`f.observed_at < ${params.add(filters.to)}`);
   if (filters.hasIssues !== undefined) where.push(filters.hasIssues ? 'cardinality(f.issues) > 0' : 'cardinality(f.issues) = 0');
