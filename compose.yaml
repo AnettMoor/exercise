@@ -1,5 +1,9 @@
 name: findings
 
+x-backend-env: &backend-env
+  DATABASE_URL: postgres://${POSTGRES_USER:-findings}:${POSTGRES_PASSWORD:-findings}@db:5432/${POSTGRES_DB:-findings}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
 services:
   db:
     image: docker.io/library/postgres:18.7
@@ -17,6 +21,45 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Applies migrations and the glossary, then loads the dataset. Safe to re-run.
+  migrate:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: localhost/findings:latest
+    environment:
+      <<: *backend-env
+      DATA_PATH: /data/findings.json
+    command: ["sh", "-c", "node dist/migrate.js && node dist/ingest.js"]
+    volumes:
+      - ./database:/data:ro,z
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: localhost/findings:latest
+    environment:
+      <<: *backend-env
+      # Listens on every interface inside the container; the published port below is what
+      # limits access to this machine.
+      HOST: 0.0.0.0
+      PORT: 3000
+      ALLOWED_HOSTS: 127.0.0.1,localhost,[::1]
+      ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
 
 volumes:
   pgdata:
