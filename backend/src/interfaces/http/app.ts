@@ -60,6 +60,9 @@ export function createApp({
   // X-Forwarded-* headers it sets, so only a proxy named here may set them.
   if (trustProxy !== undefined) app.set('trust proxy', trustProxy);
 
+  // First, so refused requests are logged too.
+  app.use(pinoHttp({ logger }));
+
   // DNS rebinding: a website can point its own name at 127.0.0.1 and then read the API as if it
   // were same-origin. Its requests still carry its own name in Host, so only known names pass.
   app.use((req, res, next) => {
@@ -67,12 +70,12 @@ export function createApp({
       next();
       return;
     }
+    res.log.warn({ host: req.get('Host') }, 'unknown host refused');
     const body: ErrorResponse = { error: { code: 'forbidden', message: 'Unknown host' } };
     res.status(403).json(body);
   });
 
   app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES }, referrerPolicy: { policy: 'no-referrer' } }));
-  app.use(pinoHttp({ logger }));
 
   app.get('/healthz', async (_req, res) => {
     const dbOk = await checkDatabase();

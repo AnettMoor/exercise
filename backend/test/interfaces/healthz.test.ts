@@ -42,3 +42,13 @@ test('requests for any other host name are refused, on every route (DNS rebindin
     assert.equal((await request(app).get('/healthz').set('Host', host)).status, 200, host);
   }
 });
+
+test('refused hosts are logged', async () => {
+  const lines: Record<string, unknown>[] = [];
+  const capture = pino({ level: 'info' }, { write: (line: string) => lines.push(JSON.parse(line)) });
+  const app = createApp({ logger: capture, checkDatabase: async () => true, repository: new FakeRepository(), allowedOrigins: [], allowedHosts: ['127.0.0.1'] });
+  await request(app).get('/api/cases').set('Host', 'evil.example:3000').expect(403);
+  const refused = lines.find((line) => line['msg'] === 'unknown host refused');
+  assert.equal(refused?.['host'], 'evil.example:3000');
+  assert.ok(lines.some((line) => (line['res'] as { statusCode?: number } | undefined)?.statusCode === 403), 'the request itself is logged');
+});
