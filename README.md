@@ -1,4 +1,4 @@
-# Exercise
+# Findings search application
 
 
 ## Project run instructions (Podman)
