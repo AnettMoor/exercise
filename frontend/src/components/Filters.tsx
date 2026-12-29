@@ -1,16 +1,17 @@
-import type { CasesResponse, FindingType, TypeCounts } from '@findings/types';
+import type { CasesResponse, FindingType, IssueCounts, TypeCounts } from '@findings/types';
 import { ISSUE_TEXT, keysOf, TYPE_LABELS, VIEW_LABELS } from '../lib/format';
-import { FINDING_TYPES, TYPE_PROBLEMS, type SearchState } from '../lib/route';
+import { FINDING_TYPES, TYPE_PROBLEMS, typeProblemCount, type SearchState } from '../lib/route';
 import { CaseFilter } from './CaseFilter';
 
 interface Props {
   state: SearchState;
   typeCounts: TypeCounts | undefined;
+  issueCounts: IssueCounts | undefined;
   cases: CasesResponse | undefined;
   onChange: (change: Partial<SearchState>) => void;
 }
 
-export function Filters({ state, typeCounts, cases, onChange }: Props) {
+export function Filters({ state, typeCounts, issueCounts, cases, onChange }: Props) {
   function toggleType(type: FindingType) {
     const types = state.types.includes(type) ? state.types.filter((t) => t !== type) : [...state.types, type];
     onChange({ types: FINDING_TYPES.filter((t) => types.includes(t)) });
@@ -86,6 +87,7 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
             }}
           />
           Type problem
+          <span className="count">{typeProblemCount(issueCounts)}</span>
         </label>
       </fieldset>
     </aside>

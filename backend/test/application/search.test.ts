@@ -9,7 +9,7 @@ class FakeSearch implements Pick<FindingRepository, 'search'> {
   criteria: SearchCriteria | undefined;
   async search(criteria: SearchCriteria): Promise<SearchPage> {
     this.criteria = criteria;
-    return { total: 0, items: [], typeCounts: {} };
+    return { total: 0, items: [], typeCounts: {}, issueCounts: {} };
   }
 }
 

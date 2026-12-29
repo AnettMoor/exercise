@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type {
   CaseList,
+  IssueCounts,
   MatchKind,
   SearchCriteria,
   SearchHit,
@@ -389,17 +390,32 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria, signal?: A
     SELECT f.type, count(${unique ? 'DISTINCT f.dedup_key' : '*'})::int AS count
     FROM found JOIN findings f ON f.id = found.id GROUP BY f.type`;
 
-  const [page, facets] = await Promise.all([
+  // Issue counts ignore the issue filter, as type counts ignore the type filter, so an issue that is
+  // ticked still shows how many it has. The type filter applies.
+  const issueParams = new Params();
+  const withoutIssueFilter = { ...criteria, filters: { ...criteria.filters, issues: undefined } };
+  const issueTypeFilter = criteria.filters.types?.length ? `WHERE f.type = ANY (${issueParams.add(criteria.filters.types)}::finding_type[])` : '';
+  const issueSql = `
+    WITH ${foundMatches(withoutIssueFilter, prepared, issueParams).cte}
+    SELECT issue, count(${unique ? 'DISTINCT f.dedup_key' : '*'})::int AS count
+    FROM found JOIN findings f ON f.id = found.id CROSS JOIN unnest(f.issues) AS issue
+    ${issueTypeFilter}
+    GROUP BY issue`;
+
+  const [page, facets, issueFacets] = await Promise.all([
     query<SearchRow>(pool, pageSql, params.values, signal),
     query<{ type: FindingType; count: number }>(pool, facetSql, facetParams.values, signal),
+    query<{ issue: IssueFlag; count: number }>(pool, issueSql, issueParams.values, signal),
   ]);
 
   const typeCounts: TypeCounts = {};
   for (const row of facets.rows) typeCounts[row.type] = row.count;
   const selected = criteria.filters.types?.length ? criteria.filters.types : (Object.keys(typeCounts) as FindingType[]);
   const total = selected.reduce((sum, type) => sum + (typeCounts[type] ?? 0), 0);
+  const issueCounts: IssueCounts = {};
+  for (const row of issueFacets.rows) issueCounts[row.issue] = row.count;
 
-  return { total, items: page.rows.map((row) => toHit(row, criteria.query.text)), typeCounts };
+  return { total, items: page.rows.map((row) => toHit(row, criteria.query.text)), typeCounts, issueCounts };
 }
 
 function toHit(row: SearchRow, queryText: string): SearchHit {

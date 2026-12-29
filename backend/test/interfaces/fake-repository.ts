@@ -31,7 +31,7 @@ export const sampleFinding = (extra: Partial<Finding> = {}): Finding => ({
 // Records what the routes ask for and answers with canned data.
 export class FakeRepository implements FindingRepository {
   criteria: SearchCriteria | undefined;
-  page: SearchPage = { total: 0, items: [], typeCounts: {} };
+  page: SearchPage = { total: 0, items: [], typeCounts: {}, issueCounts: {} };
   typeCounts: TypeCounts = {};
   stored: StoredFinding | null = null;
   related: Finding[] = [];

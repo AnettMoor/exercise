@@ -163,6 +163,16 @@ test('type counts ignore the type filter, the total respects it', async () => {
   assert.deepEqual(page.typeCounts, { username: 2, pseudonym: 1, domain: 3 });
 });
 
+test('issue counts ignore the issue filter and respect the others', async () => {
+  // F-4 and F-5 have no case.
+  assert.deepEqual((await search('')).issueCounts, { missing_case: 2 });
+  assert.deepEqual((await search('', { filters: { issues: ['unknown_type'] } })).issueCounts, { missing_case: 2 });
+  assert.deepEqual((await search('', { filters: { types: ['username'] } })).issueCounts, {});
+  assert.deepEqual((await search('', { filters: { caseId: 'C-101' } })).issueCounts, {});
+  // F-5 is a copy of F-4, so the unique view counts them once.
+  assert.deepEqual((await search('', { view: 'unique' })).issueCounts, { missing_case: 1 });
+});
+
 test('sorting and paging', async () => {
   const newest = await search('', { sort: 'newest', limit: 2 });
   assert.equal(newest.items[0]?.finding.sourceId, 'F-6');

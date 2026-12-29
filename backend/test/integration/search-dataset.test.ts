@@ -210,5 +210,10 @@ describe('search on the real dataset', { skip }, () => {
     const page = await search('', { filters: { issues: ['type_mismatch', 'unknown_type'] } });
     assert.equal(page.total, 6);
     assert.ok(page.items.some((hit) => hit.finding.sourceId === 'F-10142'));
+    // What the UI shows next to the filter, whether it is ticked or not.
+    for (const counts of [page.issueCounts, (await search('')).issueCounts]) {
+      assert.equal(counts.type_mismatch, 5);
+      assert.equal(counts.unknown_type, 1);
+    }
   });
 });

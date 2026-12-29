@@ -45,7 +45,7 @@ export function SearchPage({ state }: { state: SearchState }) {
 
   return (
     <div className="layout">
-      <Filters state={state} typeCounts={data?.typeCounts} cases={cases.data} onChange={change} />
+      <Filters state={state} typeCounts={data?.typeCounts} issueCounts={data?.issueCounts} cases={cases.data} onChange={change} />
       <section className="results">
         <form
           role="search"

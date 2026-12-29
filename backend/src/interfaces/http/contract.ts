@@ -2,7 +2,7 @@
 // The shared package is type-only, so it can't import them; adding a value on one side
 // without the other fails typecheck here.
 import type * as Shared from '@findings/types';
-import type { MatchKind, SearchSort, SearchView } from '../../application/ports.js';
+import type { IssueCounts, MatchKind, SearchSort, SearchView } from '../../application/ports.js';
 import type { FindingType, Language, Range, TypeCounts } from '../../domain/finding.js';
 import type { IssueFlag } from '../../domain/issues.js';
 
@@ -17,5 +17,6 @@ export type Contract = [
   Assert<Equal<SearchView, Shared.SearchView>>,
   Assert<Equal<SearchSort, Shared.SearchSort>>,
   Assert<Equal<TypeCounts, Shared.TypeCounts>>,
+  Assert<Equal<IssueCounts, Shared.IssueCounts>>,
   Assert<Equal<Range, Shared.Range>>,
 ];

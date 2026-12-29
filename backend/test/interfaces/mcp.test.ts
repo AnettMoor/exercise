@@ -80,6 +80,7 @@ const searchPage = (findings: Finding[]) => ({
     groupSize: 1,
   })),
   typeCounts: { domain: findings.length },
+  issueCounts: {},
 });
 
 test('server/discover describes the server, its version and caching', async () => {
@@ -349,6 +350,7 @@ test('an entity that looks like a www host is defanged, and its highlight covers
       },
     ],
     typeCounts: { domain: 1 },
+    issueCounts: {},
   };
   const res = await call(app, 'search_findings', { query: 'evil' });
   const [item] = searchResult.parse(res.body.result.structuredContent).items;

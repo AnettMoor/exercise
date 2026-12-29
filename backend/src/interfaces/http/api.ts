@@ -61,6 +61,7 @@ export function apiRouter(repository: FindingRepository, searchesPerMinute: numb
       offset: request.offset,
       items: page.items.map(toHitDto),
       typeCounts: page.typeCounts,
+      issueCounts: page.issueCounts,
     };
     res.json(body);
   });

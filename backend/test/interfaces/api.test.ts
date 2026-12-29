@@ -123,6 +123,7 @@ test('results: source URLs defanged, times in Zulu, issues included', async () =
       },
     ],
     typeCounts: { domain: 1 },
+    issueCounts: { suspicious_instructions: 1 },
   };
   const res = await request(app).get('/api/findings?q=onyx-quill.test');
   const [hit] = res.body.items;
@@ -133,6 +134,7 @@ test('results: source URLs defanged, times in Zulu, issues included', async () =
   assert.equal(hit.finding.ingestedAt, '2026-12-22T08:00:00.123Z');
   assert.deepEqual(hit.finding.issues, ['suspicious_instructions']);
   assert.deepEqual(res.body.typeCounts, { domain: 1 });
+  assert.deepEqual(res.body.issueCounts, { suspicious_instructions: 1 });
   assert.doesNotMatch(res.text, /https?:\/\//);
 });
 
@@ -205,6 +207,7 @@ test('results: URLs inside the entity and notes are defanged, and the highlights
       },
     ],
     typeCounts: { unknown: 1 },
+    issueCounts: {},
   };
   const res = await request(app).get('/api/findings?q=profile');
   const [hit] = res.body.items;

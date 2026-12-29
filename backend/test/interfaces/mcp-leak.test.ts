@@ -78,6 +78,7 @@ async function toolOutput(target: StoredFinding, copy: StoredFinding, related: S
   const page: SearchPage = {
     total: 3,
     typeCounts: {},
+    issueCounts: {},
     items: [target, copy, related].map(({ finding }) => ({
       finding,
       score: 1,
@@ -125,7 +126,7 @@ for (const [phrase, separators] of cases) {
 test('the word limit keeps indicators and withholds sentences', () => {
   const withheld = (record: object) => {
     const { finding } = stored({ ...BASE, ...record });
-    const page: SearchPage = { total: 1, typeCounts: {}, items: [{ finding, score: 1, matchedBy: [], highlights: { entity: [], notes: [] }, groupSize: 1 }] };
+    const page: SearchPage = { total: 1, typeCounts: {}, issueCounts: {}, items: [{ finding, score: 1, matchedBy: [], highlights: { entity: [], notes: [] }, groupSize: 1 }] };
     return toSearchResult(page, 10, 0).items[0]?.finding.withheld;
   };
   assert.deepEqual(withheld({ entity: 'secure-login-paypal-verify.example' }), []);

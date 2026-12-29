@@ -1,7 +1,7 @@
 // The app's state lives in the URL hash, so a search can be shared and the back button works.
 //   #/?q=phishing&type=ip,email&view=unique&page=2   search, filters named as in the API
 //   #/f/<finding id>                                   one finding
-import { MAX_OFFSET, parseCaseId, type FindingType, type IssueFlag, type SearchSort, type SearchView } from '@findings/types';
+import { MAX_OFFSET, parseCaseId, type FindingType, type IssueCounts, type IssueFlag, type SearchSort, type SearchView } from '@findings/types';
 import { keysOf, SORT_LABELS, TYPE_LABELS, VIEW_LABELS } from './format';
 
 export const FINDING_TYPES = keysOf(TYPE_LABELS);
@@ -37,6 +37,12 @@ export type IssueFilter = '' | 'true' | 'false';
 // The issues behind the "Type problem" filter: a declared type that contradicts the entity, and a
 // type that is missing or not one we know.
 export const TYPE_PROBLEMS: readonly IssueFlag[] = ['type_mismatch', 'unknown_type'];
+
+// Findings with a type problem. The cleaner gives a finding one of the two flags at most, so the
+// counts add up without counting a finding twice.
+export function typeProblemCount(issueCounts: IssueCounts | undefined): number {
+  return TYPE_PROBLEMS.reduce((sum, issue) => sum + (issueCounts?.[issue] ?? 0), 0);
+}
 
 export interface SearchState {
   q: string;

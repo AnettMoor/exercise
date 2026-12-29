@@ -50,6 +50,7 @@ export type IssueFlag =
   | 'suspicious_instructions'
   | 'hidden_characters'
   | 'duplicate_source_id';
+export type IssueCounts = Partial<Record<IssueFlag, number>>;
 
 // [start, end) offsets in UTF-16 code units, as used by String.prototype.slice.
 export type Range = [number, number];
@@ -87,6 +88,7 @@ export interface SearchResponse {
   offset: number;
   items: SearchHitDto[];
   typeCounts: TypeCounts; // for the query, ignoring the type filter
+  issueCounts: IssueCounts; // for the query and the other filters, ignoring the issue filter
 }
 
 export interface CopyDto {

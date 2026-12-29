@@ -72,6 +72,7 @@ export interface SearchPage {
   total: number;
   items: SearchHit[];
   typeCounts: TypeCounts; // for the current query, ignoring the type filter
+  issueCounts: IssueCounts; // for the current query and the other filters, ignoring the issue filter
 }
 
 export interface StoredFinding {

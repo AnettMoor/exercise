@@ -11,6 +11,7 @@ import {
   searchHash,
   searchPath,
   TYPE_PROBLEMS,
+  typeProblemCount,
   type SearchState,
 } from '../src/lib/route.ts';
 
@@ -144,4 +145,10 @@ test('previous from a page past the last result goes to the last page', () => {
 test('spaces and quote marks alone are no query, as for the API', () => {
   for (const q of ['', '   ', '""', ' " " ', '\t\n']) assert.equal(hasQuery(q), false, JSON.stringify(q));
   for (const q of ['x', ' phishing ', '"leaked chat"', '10']) assert.equal(hasQuery(q), true, q);
+});
+
+test('the type problem count adds both type issues and nothing else', () => {
+  assert.equal(typeProblemCount({ type_mismatch: 5, unknown_type: 1, missing_notes: 7 }), 6);
+  assert.equal(typeProblemCount({ missing_notes: 7 }), 0);
+  assert.equal(typeProblemCount(undefined), 0);
 });
