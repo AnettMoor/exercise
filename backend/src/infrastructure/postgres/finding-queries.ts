@@ -85,6 +85,8 @@ class Params {
 // full-text queries with their translations, plus the case id it names, if any. The normalized
 // form goes through the same f_unaccent as the stored _norm columns, not a TypeScript version
 // that could strip accents differently, so `ookull` always finds `Öökull`.
+// Stopwords are left out of the words first (search_words), since no note in their language
+// contains them.
 // They are computed in a statement of their own and passed to the search as plain values.
 // Written inline, search_tsquery() runs again for every row Postgres rechecks, translation
 // lookup included, which on a large table is over a hundred times slower.
@@ -110,16 +112,18 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
     phrase_tsq: string | null;
     words: { tsq: string; terms: string[] }[];
   }>(
-    `SELECT lower(f_unaccent($1::text)) AS qn,
+    `WITH q AS (SELECT search_words($2::text[]) AS words)
+     SELECT lower(f_unaccent($1::text)) AS qn,
             length(lower(f_unaccent($1::text)))::int AS qn_length,
-            search_tsquery($2::text[], $3::text[])::text AS tsq,
+            search_tsquery(q.words, $3::text[])::text AS tsq,
             search_tsquery('{}', $3::text[])::text AS phrase_tsq,
             coalesce((
               SELECT json_agg(json_build_object(
-                       'tsq', search_word_query(u.word, u.n = cardinality($2::text[]))::text,
+                       'tsq', search_word_query(u.word, u.n = cardinality(q.words))::text,
                        'terms', search_word_terms(u.word)) ORDER BY u.n)
-              FROM unnest($2::text[]) WITH ORDINALITY AS u(word, n)
-            ), '[]') AS words`,
+              FROM unnest(q.words) WITH ORDINALITY AS u(word, n)
+            ), '[]') AS words
+     FROM q`,
     [query.text, query.words, query.phrases],
   );
   const row = rows[0];

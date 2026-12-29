@@ -170,6 +170,19 @@ describe('search on the real dataset', { skip }, () => {
     assert.equal((await search('', { view: 'unique' })).total, 1002);
   });
 
+  test('stopwords in a query are left out, not required', async () => {
+    for (const [withStopwords, without] of [
+      ['file on the server', 'file server'],
+      ['registered before the incident', 'registered before incident'],
+      ['the', ''],
+    ]) {
+      const page = await search(withStopwords!);
+      assert.ok(page.items.every((hit) => !hit.matchedBy.includes('fuzzy')), withStopwords);
+      if (without) assert.equal(page.total, (await search(without)).total, withStopwords);
+    }
+    assert.equal((await search('file on the server')).total, 64);
+  });
+
   test('filter combination: phishing + type ip + a case', async () => {
     const page = await search('phishing', { filters: { types: ['ip'] } });
     assert.ok(page.items.every((h) => h.finding.type === 'ip'));
