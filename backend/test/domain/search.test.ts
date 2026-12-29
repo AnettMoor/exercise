@@ -60,6 +60,11 @@ test('substring ranges ignore case and accents', () => {
   assert.deepEqual(substringRanges('Kasutaja märgiti õngitsuskampaanias.', 'KAMPAANIA'), [[25, 34]]);
   assert.deepEqual(substringRanges('a.b a.b', 'a.b'), [[0, 3], [4, 7]]);
   assert.deepEqual(substringRanges('abc', 'x'), []);
+  // Letters Unicode doesn't decompose, folded as Postgres unaccent does.
+  assert.deepEqual(substringRanges('Seen in Łódź.', 'lodz'), [[8, 12]]);
+  assert.deepEqual(substringRanges('Øster-Straße 5', 'strasse'), [[6, 12]]);
+  assert.deepEqual(substringRanges('Æble', 'aeb'), [[0, 2]]);
+  assert.deepEqual(substringRanges('Straße', 'strass'), [[0, 5]]);
 });
 
 test('overlapping and touching ranges are merged', () => {

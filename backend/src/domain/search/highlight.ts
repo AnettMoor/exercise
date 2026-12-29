@@ -24,6 +24,13 @@ export function rangesFromMarkers(marked: string, original: string): Range[] {
   return plain === original ? ranges : [];
 }
 
+// Latin letters that Unicode doesn't split into a base letter and an accent, as Postgres unaccent
+// writes them, so a piece the database matched (`lodz` in `Łódź`) is found here too.
+const UNACCENT: Record<string, string> = {
+  ł: 'l', ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', đ: 'd', ð: 'd', þ: 'th',
+  ı: 'i', ħ: 'h', ŧ: 't', ŀ: 'l', ĸ: 'q', ŉ: "'n", ﬁ: 'fi', ﬂ: 'fl',
+};
+
 // Lowercased, without diacritics, keeping a map back to positions in the original.
 function fold(text: string): { folded: string; origin: number[] } {
   let folded = '';
@@ -31,8 +38,10 @@ function fold(text: string): { folded: string; origin: number[] } {
   for (let i = 0; i < text.length; i += 1) {
     const plain = (text[i] ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
     for (const char of plain) {
-      folded += char;
-      origin.push(i);
+      for (const out of UNACCENT[char] ?? char) {
+        folded += out;
+        origin.push(i);
+      }
     }
   }
   return { folded, origin };
