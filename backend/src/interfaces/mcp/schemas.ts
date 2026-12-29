@@ -66,7 +66,7 @@ const mcpFinding = z.object({
   withheld: z
     .array(z.enum(SOURCE_TEXT_FIELDS))
     .describe(
-      'Fields set to null because their text is not shown to agents: notes that are not made of known sentences, other source fields without their expected format (an id, an entity of a known type, a known type word, a parseable time, an http(s) URL), and any field named in `suspicious`. ' +
+      'Fields set to null because their text is not shown to agents: notes that are not made of known sentences, other source fields without their expected format (an id like F-10578, an entity of a known type, a known type word, a parseable time, an http(s) URL; names and URLs with at most four words in each part), and any field named in `suspicious`. ' +
         'The analyst can read them in the findings app.',
     ),
   suspicious: z

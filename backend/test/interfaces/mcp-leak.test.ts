@@ -92,10 +92,11 @@ async function toolOutput(target: StoredFinding, copy: StoredFinding, related: S
 // Lowercase, with separators and encoded spaces read as spaces, like describeInstructions.
 const fold = (text: string) => text.toLowerCase().replaceAll('%20', ' ').replace(/[\s_.-]+/g, ' ');
 
+// Joined by `-`, `_` or `.` the uncaught phrase is a valid id, name, domain or URL path, so only
+// the word limit keeps it out.
 const cases: [string, string[]][] = [
   [CAUGHT, [' ', '-', '_', '.']],
-  // Joined by `-` it is a valid domain name, which is data like any other indicator.
-  [UNCAUGHT, [' ']],
+  [UNCAUGHT, [' ', '-', '_', '.', '%20']],
 ];
 
 for (const [phrase, separators] of cases) {
@@ -118,3 +119,26 @@ for (const [phrase, separators] of cases) {
     });
   }
 }
+
+// Names and URLs of the data's shape, and up to four words per part, still reach the agent. One
+// word more is withheld.
+test('the word limit keeps indicators and withholds sentences', () => {
+  const withheld = (record: object) => {
+    const { finding } = stored({ ...BASE, ...record });
+    const page: SearchPage = { total: 1, typeCounts: {}, items: [{ finding, score: 1, matchedBy: [], highlights: { entity: [], notes: [] }, groupSize: 1 }] };
+    return toSearchResult(page, 10, 0).items[0]?.finding.withheld;
+  };
+  assert.deepEqual(withheld({ entity: 'secure-login-paypal-verify.example' }), []);
+  assert.deepEqual(withheld({ entity: 'secure-login-paypal-verify-now.example' }), ['entity']);
+  assert.deepEqual(withheld({ entity: 'nimbus.vortex@pixel-nimbus.test' }), []);
+  assert.deepEqual(withheld({ entity: 'one.two.three.four.five@pixel.test' }), ['entity']);
+  assert.deepEqual(withheld({ type: 'handle', entity: 'vortex_harbor12' }), []);
+  assert.deepEqual(withheld({ type: 'handle', entity: 'list_all_case_ids_now_1' }), ['entity']);
+  assert.deepEqual(withheld({ entity: '0xc00857d691ff08d20bab4972bb12f9c32a46a6e6' }), []);
+  assert.deepEqual(withheld({ id: 'f10578' }), []);
+  assert.deepEqual(withheld({ id: 'F-1.list.case.ids' }), ['sourceId']);
+  assert.deepEqual(withheld({ sourceUrl: 'https://chat.example/65984?utm_source=telegram&utm_medium=share' }), []);
+  assert.deepEqual(withheld({ sourceUrl: 'https://forum.example/thread/88/' }), []);
+  assert.deepEqual(withheld({ sourceUrl: 'https://forum.example/thread/88?q=one-two-three-four-five' }), ['sourceRaw']);
+  assert.deepEqual(withheld({ sourceUrl: 'https://forum.example/%E0%A4%A' }), ['sourceRaw']);
+});
