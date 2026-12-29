@@ -73,6 +73,19 @@ test('an unknown language rejects the whole file and keeps the stored glossary',
   assert.deepEqual(await translations(['parool']), { parool: ['password'] });
 });
 
+test('a hyphenated term is keyed by the whole word, not by one of its parts', async () => {
+  const { rows } = await db.pool.query<{ term: string; key: string }>(
+    `SELECT t AS term, glossary_key('fs_en', t) AS key FROM unnest(ARRAY['e-mail', 'ip-address', 'password']) t`,
+  );
+  assert.deepEqual(rows.map((r) => [r.term, r.key]), [['e-mail', 'e-mail'], ['ip-address', 'ip-address'], ['password', 'password']]);
+
+  await load([{ et: ['IP-aadress'], en: ['ip-address'] }, { et: ['aadress'], en: ['address'] }]);
+  // `address` used to translate through the key of `ip-address` as well.
+  assert.deepEqual(await translations(['address']), { address: ['aadress'] });
+  assert.match(await tsquery([], ['ip-address']), /ip-aadress/);
+  await loadFile();
+});
+
 test('a term of several words is searched as a phrase, and a quoted phrase is translated whole', async () => {
   await load([{ et: ['õngitsuskomplekt'], en: ['phishing kit'] }]);
   assert.match(await tsquery(['õngitsuskomplekt'], []), /'phish' <-> 'kit'/);

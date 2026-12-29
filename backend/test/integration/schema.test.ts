@@ -173,7 +173,8 @@ describe('translate_term', () => {
     ['kasutaja', ['user']],
     ['õngitsuskampaanias', ['phishing']],
     ['sõnum', ['message']],
-    ['IP-aadressilt', ['address']],
+    // Search splits `IP-aadressilt` at the hyphen, so this is the word it translates.
+    ['aadressilt', ['address']],
     ['šifreeritud', ['encrypted']],
     ['sifreeritud', ['encrypted']],
     ['fail', ['file']],
