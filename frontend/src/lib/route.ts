@@ -1,15 +1,13 @@
 // The app's state lives in the URL hash, so a search can be shared and the back button works.
 //   #/?q=phishing&type=ip,email&view=unique&page=2   search, filters named as in the API
 //   #/f/<finding id>                                   one finding
-import type { FindingType, SearchSort, SearchView } from '@findings/types';
+import { MAX_OFFSET, parseCaseId, type FindingType, type SearchSort, type SearchView } from '@findings/types';
 import { keysOf, SORT_LABELS, TYPE_LABELS, VIEW_LABELS } from './format';
 
 export const FINDING_TYPES = keysOf(TYPE_LABELS);
 const VIEWS = keysOf(VIEW_LABELS);
 const SORTS = keysOf(SORT_LABELS);
 export const PAGE_SIZE = 20;
-// The API refuses an offset past this (MAX_OFFSET in backend interfaces/shared/inputs.ts).
-const MAX_OFFSET = 10_000;
 
 // The last page the API can return for `total` results.
 export function lastPage(total: number): number {
@@ -47,11 +45,9 @@ export const EMPTY_SEARCH: SearchState = {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // none, or a case id in a spelling the backend accepts (C-104, c-104, c104), written as C-104.
-// Same rule as parseCaseId in backend/src/domain/normalize/case-id.ts.
 function caseParam(value: string | null): string {
   if (value === 'none') return value;
-  const digits = /^[cC]-?(\d+)$/.exec(value ?? '')?.[1];
-  return digits === undefined ? '' : `C-${digits}`;
+  return parseCaseId(value ?? '') ?? '';
 }
 
 // Anything that doesn't fit is dropped, so a hand-edited or old link still opens.

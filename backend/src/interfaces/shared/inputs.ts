@@ -5,7 +5,8 @@ import { CASE_ID, parseCaseId } from '../../domain/normalize/case-id.js';
 import { parseSourceId } from '../../domain/normalize/source-id.js';
 import { queryProblem } from '../../domain/search/query.js';
 
-export const MAX_OFFSET = 10_000;
+// The frontend stops paging at the same offset, so it lives in @findings/types.
+export { MAX_OFFSET } from '@findings/types';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // A time with an explicit offset (no local times), or a date, which means that UTC day.

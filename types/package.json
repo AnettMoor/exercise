@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Types shared by the backend and frontend. Type-only, import with `import type`.",
+  "description": "Limits, case id spellings and response types shared by the backend and frontend. Loaded as TypeScript source: bundled by Vite, run by Node with type stripping.",
   "exports": {
     ".": {
-      "types": "./src/index.ts"
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
     }
   },
   "scripts": {

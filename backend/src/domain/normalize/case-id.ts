@@ -1,13 +1,8 @@
+import { parseCaseId } from '@findings/types';
 import type { IssueFlag } from '../issues.js';
 
-// C-104, c-104 and c104 all name case C-104. The search box (finding-queries.ts) and the
-// frontend (lib/route.ts) accept the same spellings.
-export const CASE_ID = /^[cC]-?(\d+)$/;
-
-export function parseCaseId(text: string): string | null {
-  const digits = CASE_ID.exec(text.trim())?.[1];
-  return digits === undefined ? null : `C-${digits}`;
-}
+// The spellings of a case id are shared with the frontend, so they live in @findings/types.
+export { CASE_ID, parseCaseId } from '@findings/types';
 
 // caseId comes as a string, an array of strings (one finding in several cases) or null.
 export function parseCaseIds(raw: unknown): { caseIds: string[]; issues: IssueFlag[] } {

@@ -1,5 +1,23 @@
-// The REST API's response shapes. Times are UTC in ISO 8601 with Z (`2026-09-10T11:11:30Z`).
-// Source URLs are always defanged (`hxxps[://]chat[.]example/1`).
+// What the backend and the frontend must agree on: the limits and spellings the API accepts, and
+// the REST API's response shapes. This file has no imports and only erasable TypeScript, so both
+// sides use it as is: Vite bundles it, and Node runs it with its built-in type stripping.
+
+// The API refuses an offset past this.
+export const MAX_OFFSET = 10_000;
+
+// The longest search query, counted after collapsing spaces and removing hidden characters.
+export const MAX_QUERY_LENGTH = 200;
+
+// C-104, c-104 and c104 all name case C-104, in the search box and the case filter alike.
+export const CASE_ID = /^[cC]-?(\d+)$/;
+
+export function parseCaseId(text: string): string | null {
+  const digits = CASE_ID.exec(text.trim())?.[1];
+  return digits === undefined ? null : `C-${digits}`;
+}
+
+// Response shapes. Times are UTC in ISO 8601 with Z (`2026-09-10T11:11:30Z`). Source URLs are
+// always defanged (`hxxps[://]chat[.]example/1`).
 
 export interface HealthResponse {
   status: 'ok' | 'error';

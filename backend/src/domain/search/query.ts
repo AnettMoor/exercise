@@ -1,6 +1,8 @@
+import { MAX_QUERY_LENGTH } from '@findings/types';
 import { collapseSpaces, removeHiddenCharacters } from '../normalize/text.js';
 
-export const MAX_QUERY_LENGTH = 200;
+// The frontend limits the search box to the same length, so it lives in @findings/types.
+export { MAX_QUERY_LENGTH } from '@findings/types';
 export const MAX_WORDS = 10;
 export const MAX_PHRASES = 3;
 

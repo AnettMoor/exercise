@@ -26,6 +26,9 @@ FROM docker.io/library/node:26.8.1-trixie-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
+# Shared with the frontend and run as TypeScript source, which Node strips of its types.
+COPY types/package.json types/
+COPY types/src types/src
 COPY backend/package.json backend/
 COPY --from=build /app/backend/dist backend/dist
 COPY --from=build /app/frontend/dist frontend/dist

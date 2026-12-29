@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CasesResponse, SearchResponse } from '@findings/types';
+import { MAX_QUERY_LENGTH, type CasesResponse, type SearchResponse } from '@findings/types';
 import { useApi } from '../lib/api';
 import { SORT_LABELS } from '../lib/format';
 import { navigate } from '../lib/navigation';
@@ -61,9 +61,9 @@ export function SearchPage({ state }: { state: SearchState }) {
             aria-label="Search findings"
             placeholder="Search entities and notes: an IP, domain, email, name or words"
             value={text}
-            // Keeps typing near the server's 200 character limit. The server counts after
+            // Keeps typing near the server's character limit. The server counts after
             // collapsing spaces and removing hidden characters, so the two can differ slightly.
-            maxLength={200}
+            maxLength={MAX_QUERY_LENGTH}
             autoFocus
             onChange={(e) => {
               setText(e.target.value);
