@@ -14,6 +14,12 @@ export function lastPage(total: number): number {
   return Math.max(1, Math.min(Math.ceil(total / PAGE_SIZE), Math.floor(MAX_OFFSET / PAGE_SIZE) + 1));
 }
 
+// Whether the API sees a query in `q`. It drops spaces and quote marks first, so `  ` and `""` are
+// no query, and the API sorts newest first rather than by relevance.
+export function hasQuery(q: string): boolean {
+  return q.replace(/["\s]/g, '') !== '';
+}
+
 // The page before `page`. From a page past the last one (an old or hand-edited link), the last page.
 export function previousPage(page: number, total: number): number {
   return Math.max(1, Math.min(page - 1, lastPage(total)));

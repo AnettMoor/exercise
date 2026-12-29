@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   EMPTY_SEARCH,
   findingHash,
+  hasQuery,
   lastPage,
   parseHash,
   previousPage,
@@ -138,4 +139,9 @@ test('previous from a page past the last result goes to the last page', () => {
   assert.equal(previousPage(3, 1032), 2);
   assert.equal(previousPage(101, 1032), 52);
   assert.equal(previousPage(5, 0), 1);
+});
+
+test('spaces and quote marks alone are no query, as for the API', () => {
+  for (const q of ['', '   ', '""', ' " " ', '\t\n']) assert.equal(hasQuery(q), false, JSON.stringify(q));
+  for (const q of ['x', ' phishing ', '"leaked chat"', '10']) assert.equal(hasQuery(q), true, q);
 });

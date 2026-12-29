@@ -3,7 +3,7 @@ import { MAX_QUERY_LENGTH, type CasesResponse, type SearchResponse } from '@find
 import { useApi } from '../lib/api';
 import { SORT_LABELS } from '../lib/format';
 import { navigate } from '../lib/navigation';
-import { parseHash, resultRange, searchHash, searchPath, type SearchState } from '../lib/route';
+import { hasQuery, parseHash, resultRange, searchHash, searchPath, type SearchState } from '../lib/route';
 import { ErrorBox } from './ErrorBox';
 import { Filters } from './Filters';
 import { Pagination } from './Pagination';
@@ -70,7 +70,7 @@ export function SearchPage({ state }: { state: SearchState }) {
             }}
           />
           <select aria-label="Sort" value={state.sort} onChange={(e) => change({ sort: e.target.value as SearchState['sort'] })}>
-            <option value="">{state.q ? SORT_LABELS.relevance : SORT_LABELS.newest}</option>
+            <option value="">{hasQuery(state.q) ? SORT_LABELS.relevance : SORT_LABELS.newest}</option>
             <option value="newest">{SORT_LABELS.newest}</option>
             <option value="oldest">{SORT_LABELS.oldest}</option>
           </select>
