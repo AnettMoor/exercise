@@ -27,7 +27,8 @@ const envSchema = z.object({
     .min(1)
     .transform((value) => (value === 'true' ? true : value === 'false' ? false : /^\d+$/.test(value) ? Number(value) : value))
     .optional(),
-  // Browser origins allowed to call /mcp, comma separated. Defaults to the app's own origin.
+  // Browser origins allowed to call /mcp, comma separated. Defaults to the app's own page under
+  // each allowed host.
   ALLOWED_ORIGINS: z
     .string()
     .transform((value) => value.split(',').map((part) => part.trim()).filter(Boolean))
@@ -82,6 +83,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ALLOWED_ORIGINS,
     ALLOWED_HOSTS,
   } = result.data;
+  const allowedHosts = ALLOWED_HOSTS ?? ['127.0.0.1', 'localhost', '[::1]'];
   return {
     databaseUrl: DATABASE_URL,
     host: HOST,
@@ -92,8 +94,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataPath: path.resolve(DATA_PATH),
     glossaryPath: path.resolve(GLOSSARY_PATH),
     staticDir: path.resolve(STATIC_DIR),
-    allowedOrigins: ALLOWED_ORIGINS ?? [`http://${HOST}:${PORT}`, `http://localhost:${PORT}`],
-    allowedHosts: ALLOWED_HOSTS ?? ['127.0.0.1', 'localhost', '[::1]'],
+    // The page served under each allowed host name. Not built from HOST, which is the address to
+    // listen on: 0.0.0.0 is never a browser's origin, and ::1 needs brackets in one.
+    allowedOrigins: ALLOWED_ORIGINS ?? allowedHosts.map((host) => `http://${host}:${PORT}`),
+    allowedHosts,
     statementTimeoutMs: STATEMENT_TIMEOUT_MS,
     mcpCallsPerMinute: MCP_CALLS_PER_MINUTE,
     apiSearchesPerMinute: API_SEARCHES_PER_MINUTE,
