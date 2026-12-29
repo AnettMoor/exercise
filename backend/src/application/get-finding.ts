@@ -29,7 +29,9 @@ export async function getFinding(
 
   const [group, related] = await Promise.all([
     repository.getCopyGroup(stored.dedupKey),
-    repository.getRelated(stored, RELATED_LIMIT),
+    // Without an entity there is nothing to have seen again: every other record without one
+    // would match.
+    stored.finding.entity ? repository.getRelated(stored, RELATED_LIMIT) : [],
   ]);
 
   const copies = group

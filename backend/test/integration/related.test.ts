@@ -16,6 +16,9 @@ const records = [
   { ...base, id: 'F-2', entity: 'Cobalt_Harbor31', type: 'alias', observedAt: '2026-09-02T10:00:00Z', notes: 'Signed the ransom note.' },
   { ...base, id: 'F-3', entity: 'onyx-quill.test', type: 'domain', notes: 'Phishing page.' },
   { ...base, id: 'F-4', entity: 'onyx-quill.test', type: 'domain', observedAt: '2026-09-03T10:00:00Z', notes: 'Phishing page again.' },
+  // Two unrelated records that both lack an entity.
+  { ...base, id: 'F-5', entity: '', type: 'handle', notes: 'Name lost in the export.' },
+  { ...base, id: 'F-6', entity: '   ', type: 'handle', notes: 'Another post, author unknown.' },
 ];
 
 before(async () => {
@@ -41,4 +44,9 @@ test('a username and a pseudonym with the same name are related sightings', asyn
 
 test('other types still need the same type', async () => {
   assert.deepEqual(await related('F-3'), [['F-4', 'domain']]);
+});
+
+test('a finding without an entity has no related sightings', async () => {
+  assert.deepEqual(await related('F-5'), []);
+  assert.deepEqual(await related('F-6'), []);
 });
