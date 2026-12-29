@@ -6,7 +6,7 @@ import type { CaseSummary } from '../../application/ports.js';
 import type { Finding } from '../../domain/finding.js';
 import { defangSourceUrl, defangUrl, defangUrlsInText } from '../../domain/normalize/defang.js';
 
-// 2026-09-10T11:11:30Z; milliseconds only when the source had them.
+// 2026-09-10T11:11:30Z; milliseconds only when they are not zero.
 function zulu(date: Date): string {
   return date.toISOString().replace('.000Z', 'Z');
 }

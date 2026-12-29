@@ -3,7 +3,7 @@ export const ISSUE_FLAGS = [
   'malformed_record', // not a JSON object
   'missing_source_id',
   'missing_entity',
-  'unknown_type', // type not recognised and not inferable from the entity
+  'unknown_type', // type missing or not one we know; the entity may still say what it is
   'type_mismatch', // declared type contradicts the entity
   'unrecognised_format', // declared type kept, but the entity has no format known for it
   'missing_timestamp',
