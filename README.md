@@ -45,7 +45,7 @@ npm run lint
 | Containers | Podman and `podman compose` |
 
 - **TypeScript everywhere.** The backend, frontend and import scripts share one language, and the API types live in a shared `types` package used by both sides. TypeScript 6.0 is the newest version that `typescript-eslint` supports.
-- **Express.** Widely known. zod validates every query parameter and MCP tool argument, and bad input gets a 400 (REST) or `-32602` (MCP).
+- **Express.** A small, stable HTTP framework that most Node.js developers already know. Every query parameter and MCP tool argument is checked with zod, and invalid input is rejected with a 400 (REST) or a `-32602` error (MCP).
 - **Plain SQL instead of an ORM.** Search relies on PostgreSQL features (`tsvector`, `ts_headline`, trigram similarity), and an ORM would hide them.
 - **React.** It escapes all data by default, which matters because the data contains `<script>` and `javascript:` payloads. `dangerouslySetInnerHTML` is banned by a lint rule. No state library, UI kit or CSS framework.
 - **Hand-written MCP.** The official SDK was too new to rely on for the 2026-07-28 spec when this was built. REST and MCP call the same use cases.
@@ -94,6 +94,21 @@ Without authentication, the log can only record the client's address, not the us
 - **CSRF.** There are no cookies or sessions to abuse. The REST API is read-only, and MCP accepts only JSON `POST` requests with an allowed `Origin`.
 - **SQL injection.** User input reaches the database only as query parameters.
 - **OS command injection.** The app never runs shell commands.
+
+### How a search is run
+
+The query is cleaned of hidden characters and extra spaces, then split into words and `"quoted phrases"`. A query over 200 characters, 10 words or 3 phrases is rejected rather than shortened, because every word must match and a dropped word would widen the results.
+
+The search itself is one SQL query in PostgreSQL. Entities and notes are stored a second time in lowercase and without accents, and indexed for full-text search and for trigram matching. A finding matches if any of these is true:
+
+- the whole query is its entity, its source id or one of its case ids (`C-104`, `c104`)
+- the query is the start of its source id, so `F-1040` lists F-10400 to F-10409 while typing
+- the query is a piece of its entity or notes, so `salt_drift` finds `salt_drift73`
+- every query word matches: in Estonian or English, as a word form or the start of a word, through a translation, or as a piece of the notes. Quoted phrases must match as whole phrases
+
+If nothing matches, the search falls back to trigram similarity on the entity and the notes, so a misspelling such as `salt_drfit73` still finds `salt_drift73`. This is not used for quoted phrases or queries shorter than 4 characters, since it would add many unrelated near-misses.
+
+The filters are applied in the same query. An exact entity, source id or case id match ranks first, then a partial entity match, then matches in the notes. Newer findings come first among equals. The highlighted parts come from PostgreSQL's `ts_headline`, and the API returns them as character ranges, so the UI marks them without rendering any HTML.
 
 ### Cross-language search
 
