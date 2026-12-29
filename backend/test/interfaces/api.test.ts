@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pino } from 'pino';
 import request from 'supertest';
+import { QueryTimeoutError } from '../../src/application/errors.js';
 import { createApp } from '../../src/interfaces/http/app.js';
 import { FakeRepository, sampleFinding } from './fake-repository.js';
 
@@ -248,6 +249,32 @@ test('an internal error gives a generic 500 without details', async () => {
   assert.equal(res.status, 500);
   assert.deepEqual(res.body, { error: { code: 'internal', message: 'Internal error' } });
   assert.doesNotMatch(res.text, /5432|secret/);
+});
+
+test('a search past the statement timeout gives 503 with a hint to narrow it', async () => {
+  const { repository, app } = setup();
+  repository.failWith = new QueryTimeoutError();
+  const res = await request(app).get('/api/findings?q=a');
+  assert.equal(res.status, 503);
+  assert.deepEqual(res.body, { error: { code: 'timeout', message: 'The search took too long. Narrow it with more words or filters.' } });
+});
+
+test('a search stops when the client hangs up', { timeout: 5000 }, async () => {
+  const { repository, app } = setup();
+  repository.hang = true;
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const { port } = server.address() as { port: number };
+    const controller = new AbortController();
+    const response = fetch(`http://127.0.0.1:${port}/api/findings?q=slow`, { signal: controller.signal }).catch(() => {});
+    while (!repository.aborted) await new Promise((resolve) => setTimeout(resolve, 5));
+    controller.abort();
+    await repository.aborted;
+    await response;
+  } finally {
+    server.close();
+  }
 });
 
 test('searches past the limit get 429 with Retry-After; other routes are not limited', async () => {

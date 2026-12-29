@@ -97,7 +97,8 @@ export interface CaseList {
 export interface FindingRepository {
   // Saves the whole import atomically: all findings or none.
   saveImport(findings: CleanFinding[], run: ImportRun): Promise<SaveResult>;
-  search(criteria: SearchCriteria): Promise<SearchPage>;
+  // Stops the search when `signal` aborts. Throws QueryTimeoutError when it runs too long.
+  search(criteria: SearchCriteria, signal?: AbortSignal): Promise<SearchPage>;
   getById(id: string): Promise<StoredFinding | null>;
   getCopyGroup(dedupKey: string): Promise<StoredFinding[]>;
   getRelated(finding: StoredFinding, limit: number): Promise<Finding[]>;

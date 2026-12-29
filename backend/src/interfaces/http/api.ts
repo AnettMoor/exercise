@@ -7,6 +7,7 @@ import { listTypes } from '../../application/list-types.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
+import { abortOnClose } from '../shared/abort.js';
 import { noStore } from '../shared/inputs.js';
 import { createRateLimiter } from '../shared/rate-limit.js';
 import { toCaseDto, toFindingDto } from '../shared/dto.js';
@@ -35,7 +36,18 @@ export function apiRouter(repository: FindingRepository, searchesPerMinute: numb
 
   router.get('/findings', limitSearches, async (req, res) => {
     const request = toSearchRequest(searchParams.parse(req.query));
-    const page = await searchFindings(repository, request);
+    const signal = abortOnClose(res);
+    let page;
+    try {
+      page = await searchFindings(repository, request, signal);
+    } catch (error) {
+      // Nobody is waiting for an answer.
+      if (signal.aborted) {
+        res.log.debug('search cancelled: the client left');
+        return;
+      }
+      throw error;
+    }
     const body: SearchResponse = {
       total: page.total,
       limit: request.limit,

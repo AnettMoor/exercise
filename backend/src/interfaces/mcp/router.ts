@@ -4,6 +4,7 @@
 import express from 'express';
 import type { FindingRepository } from '../../application/ports.js';
 import { isRecord } from '../../domain/values.js';
+import { abortOnClose } from '../shared/abort.js';
 import { noStore } from '../shared/inputs.js';
 import { createRateLimiter, type RateLimiter } from '../shared/rate-limit.js';
 import { toolError } from './results.js';
@@ -92,6 +93,7 @@ async function dispatch(
   params: Record<string, unknown>,
   log: express.Response['log'],
   takeCall: () => ReturnType<RateLimiter['take']>,
+  signal: AbortSignal,
 ) {
   switch (method) {
     case 'server/discover':
@@ -113,7 +115,7 @@ async function dispatch(
         log.warn({ mcpTool: name }, 'mcp tool call rate limited');
         return toolError(`Rate limit exceeded. Try again in ${retryAfterSeconds} seconds.`);
       }
-      const result = await callTool(repository, name, args);
+      const result = await callTool(repository, name, args, signal);
       if (!result) throw new McpError(400, INVALID_PARAMS, `Unknown tool: ${name}`);
       return result;
     }
@@ -170,6 +172,7 @@ export function mcpRouter(repository: FindingRepository, allowedOrigins: string[
       return;
     }
 
+    const signal = abortOnClose(res);
     try {
       // Clients of earlier revisions start with initialize; tell them which version to use.
       if (method === 'initialize') {
@@ -181,13 +184,18 @@ export function mcpRouter(repository: FindingRepository, allowedOrigins: string[
       }
       checkVersionAndHeaders(req, method, params);
       // Without auth the client address is the only identity there is.
-      const result = await dispatch(repository, method, params, res.log, () => limiter.take(req.ip ?? 'unknown'));
+      const result = await dispatch(repository, method, params, res.log, () => limiter.take(req.ip ?? 'unknown'), signal);
       res.json({
         jsonrpc: '2.0',
         id,
         result: { resultType: 'complete', ...result, _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } },
       });
     } catch (error) {
+      // Nobody is waiting for an answer.
+      if (signal.aborted) {
+        res.log.debug('mcp request cancelled: the client left');
+        return;
+      }
       if (error instanceof McpError) {
         sendError(res, id, error);
         return;

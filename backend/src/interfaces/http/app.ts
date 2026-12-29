@@ -5,8 +5,10 @@ import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 import type { ErrorResponse, HealthResponse } from '@findings/types';
+import { QueryTimeoutError } from '../../application/errors.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { mcpRouter } from '../mcp/router.js';
+import { TIMEOUT_MESSAGE } from '../shared/abort.js';
 import { apiRouter } from './api.js';
 
 export interface AppDeps {
@@ -107,6 +109,12 @@ export function createApp({
         },
       };
       res.status(400).json(body);
+      return;
+    }
+    if (error instanceof QueryTimeoutError) {
+      res.log.warn('search timed out');
+      body = { error: { code: 'timeout', message: TIMEOUT_MESSAGE } };
+      res.status(503).json(body);
       return;
     }
     // Errors Express raises itself for bad input, e.g. a malformed percent-encoding.

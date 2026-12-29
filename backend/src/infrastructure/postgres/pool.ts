@@ -4,6 +4,10 @@ import pg from 'pg';
 // Past it the query fails instead of waiting forever, and /healthz reports the database as down.
 export const CONNECT_TIMEOUT_MS = 5000;
 
+// How often Postgres checks, while a query runs, that its client is still connected. A closed
+// connection is how a search the client gave up on is stopped (query.ts).
+export const CONNECTION_CHECK_MS = 1000;
+
 // `statementTimeoutMs` cancels any query that runs longer, so one slow search can't hold a
 // connection. Migrations and imports leave it off; the API sets it.
 export function createPool(connectionString: string, onIdleError: (error: Error) => void, statementTimeoutMs?: number): pg.Pool {
@@ -11,7 +15,7 @@ export function createPool(connectionString: string, onIdleError: (error: Error)
   const timeout = statementTimeoutMs === undefined ? '' : ` -c statement_timeout=${statementTimeoutMs}`;
   const pool = new pg.Pool({
     connectionString,
-    options: `-c timezone=UTC${timeout}`,
+    options: `-c timezone=UTC -c client_connection_check_interval=${CONNECTION_CHECK_MS}${timeout}`,
     max: 10,
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
   });

@@ -109,7 +109,7 @@ export interface TypesResponse {
 
 export interface ErrorResponse {
   error: {
-    code: 'bad_request' | 'forbidden' | 'not_found' | 'rate_limited' | 'internal';
+    code: 'bad_request' | 'forbidden' | 'not_found' | 'rate_limited' | 'timeout' | 'internal';
     message: string;
     details?: { path: string; message: string }[];
   };

@@ -119,8 +119,8 @@ export class PostgresFindingRepository implements FindingRepository {
     });
   }
 
-  search(criteria: SearchCriteria): Promise<SearchPage> {
-    return queries.search(this.#pool, criteria);
+  search(criteria: SearchCriteria, signal?: AbortSignal): Promise<SearchPage> {
+    return queries.search(this.#pool, criteria, signal);
   }
 
   getById(id: string): Promise<StoredFinding | null> {

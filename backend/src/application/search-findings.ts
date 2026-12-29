@@ -16,6 +16,7 @@ export interface SearchRequest {
 export async function searchFindings(
   repository: Pick<FindingRepository, 'search'>,
   request: SearchRequest,
+  signal?: AbortSignal,
 ): Promise<SearchPage> {
   const query = parseQuery(request.query);
   const hasQuery = query.text !== '';
@@ -30,7 +31,7 @@ export async function searchFindings(
     sort,
     limit: clamp(Math.trunc(request.limit ?? DEFAULT_LIMIT), 1, MAX_LIMIT),
     offset: Math.max(0, Math.trunc(request.offset ?? 0)),
-  });
+  }, signal);
 }
 
 function clamp(value: number, min: number, max: number): number {

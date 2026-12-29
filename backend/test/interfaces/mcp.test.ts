@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pino } from 'pino';
 import request from 'supertest';
+import { QueryTimeoutError } from '../../src/application/errors.js';
 import type { Finding } from '../../src/domain/finding.js';
 import { createApp } from '../../src/interfaces/http/app.js';
 import { getFindingResult, listCasesResult, searchResult } from '../../src/interfaces/mcp/schemas.js';
@@ -542,4 +543,13 @@ test('a failing repository gives an internal error without details', async () =>
   assert.equal(res.status, 500);
   assert.deepEqual(res.body.error, { code: -32603, message: 'Internal error' });
   assert.equal(res.body.id, 1);
+});
+
+test('a search past the statement timeout is a tool error the agent can act on', async () => {
+  const { repository, app } = setup();
+  repository.failWith = new QueryTimeoutError();
+  const res = await call(app, 'search_findings', { query: 'a' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.result.isError, true);
+  assert.equal(res.body.result.content[0].text, 'The search took too long. Narrow it with more words or filters.');
 });

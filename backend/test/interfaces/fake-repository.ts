@@ -37,13 +37,21 @@ export class FakeRepository implements FindingRepository {
   related: Finding[] = [];
   sourceIdMatches: Finding[] = [];
   failWith: Error | undefined;
+  // When set, search waits until its signal aborts, as a slow query would, and records the abort.
+  hang = false;
+  aborted: Promise<void> | undefined;
 
   async saveImport(): Promise<SaveResult> {
     throw new Error('not used');
   }
 
-  async search(criteria: SearchCriteria): Promise<SearchPage> {
+  async search(criteria: SearchCriteria, signal?: AbortSignal): Promise<SearchPage> {
     if (this.failWith) throw this.failWith;
+    if (this.hang) {
+      this.aborted = new Promise((resolve) => signal?.addEventListener('abort', () => resolve(), { once: true }));
+      await this.aborted;
+      throw signal?.reason;
+    }
     this.criteria = criteria;
     return this.page;
   }

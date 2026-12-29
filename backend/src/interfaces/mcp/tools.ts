@@ -1,9 +1,11 @@
 // The MCP tools. Each one validates its arguments and calls the same use case as the REST route.
 import { z } from 'zod';
+import { QueryTimeoutError } from '../../application/errors.js';
 import { resolveFinding } from '../../application/get-finding.js';
 import { listCases } from '../../application/list-cases.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
+import { TIMEOUT_MESSAGE } from '../shared/abort.js';
 import { toCasesResult, toDetailResult, toSearchResult, toolError, toolResult, type ToolResult } from './results.js';
 import { getFindingArgs, getFindingResult, listCasesArgs, listCasesResult, searchArgs, searchResult } from './schemas.js';
 
@@ -19,7 +21,7 @@ interface Tool<Args extends z.ZodType> {
   description: string;
   args: Args;
   result: z.ZodType;
-  run(repository: FindingRepository, args: z.output<Args>): Promise<ToolResult>;
+  run(repository: FindingRepository, args: z.output<Args>, signal: AbortSignal): Promise<ToolResult>;
 }
 
 const tool = <Args extends z.ZodType>(definition: Tool<Args>) => definition;
@@ -34,15 +36,21 @@ const TOOLS = [
       UNTRUSTED,
     args: searchArgs,
     result: searchResult,
-    async run(repository, args) {
-      const page = await searchFindings(repository, {
-        query: args.query,
-        filters: { types: args.type, caseId: args.case, source: args.source, from: args.from, to: args.to },
-        view: args.view,
-        limit: args.limit,
-        offset: args.offset,
-      });
-      return toolResult(toSearchResult(page, args.limit, args.offset));
+    async run(repository, args, signal) {
+      try {
+        const page = await searchFindings(repository, {
+          query: args.query,
+          filters: { types: args.type, caseId: args.case, source: args.source, from: args.from, to: args.to },
+          view: args.view,
+          limit: args.limit,
+          offset: args.offset,
+        }, signal);
+        return toolResult(toSearchResult(page, args.limit, args.offset));
+      } catch (error) {
+        // A tool error the agent can act on by narrowing the search.
+        if (error instanceof QueryTimeoutError) return toolError(TIMEOUT_MESSAGE);
+        throw error;
+      }
     },
   }),
   tool({
@@ -82,7 +90,7 @@ export const TOOL_LIST = TOOLS.map((definition) => ({
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 }));
 
-export async function callTool(repository: FindingRepository, name: string, input: unknown): Promise<ToolResult | null> {
+export async function callTool(repository: FindingRepository, name: string, input: unknown, signal: AbortSignal): Promise<ToolResult | null> {
   const definition = TOOLS.find((candidate) => candidate.name === name);
   if (!definition) return null;
   // Arguments that don't fit the schema are a tool error the agent can read and correct.
@@ -91,5 +99,5 @@ export async function callTool(repository: FindingRepository, name: string, inpu
     const problems = parsed.error.issues.map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`);
     return toolError(`Invalid arguments. ${problems.join('; ')}`);
   }
-  return (definition.run as (repository: FindingRepository, args: unknown) => Promise<ToolResult>)(repository, parsed.data);
+  return (definition.run as (repository: FindingRepository, args: unknown, signal: AbortSignal) => Promise<ToolResult>)(repository, parsed.data, signal);
 }

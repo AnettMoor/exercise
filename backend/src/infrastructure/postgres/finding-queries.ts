@@ -13,6 +13,7 @@ import { parseCaseId } from '../../domain/normalize/case-id.js';
 import { parseSourceId } from '../../domain/normalize/source-id.js';
 import { MARK_END, MARK_START, mergeRanges, rangesFromMarkers, substringRanges } from '../../domain/search/highlight.js';
 import type { ParsedQuery } from '../../domain/search/query.js';
+import { query } from './query.js';
 
 // Thresholds chosen on the dataset: real misspellings score 0.53-0.82 against entities and
 // 0.60-0.77 against note words; unrelated words stay at or below 0.5 and 0.45.
@@ -103,15 +104,16 @@ interface PreparedQuery {
 
 const EMPTY_QUERY: PreparedQuery = { qn: '', qnLength: 0, caseId: null, sourceId: null, tsq: null, phraseTsq: null, words: [] };
 
-async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<PreparedQuery> {
-  if (query.text === '') return EMPTY_QUERY;
-  const { rows } = await pool.query<{
+async function prepareQuery(pool: pg.Pool, parsed: ParsedQuery, signal?: AbortSignal): Promise<PreparedQuery> {
+  if (parsed.text === '') return EMPTY_QUERY;
+  const { rows } = await query<{
     qn: string;
     qn_length: number;
     tsq: string | null;
     phrase_tsq: string | null;
     words: { tsq: string; terms: string[] }[];
   }>(
+    pool,
     `WITH q AS (SELECT search_words($2::text[]) AS words)
      SELECT lower(f_unaccent($1::text)) AS qn,
             length(lower(f_unaccent($1::text)))::int AS qn_length,
@@ -124,15 +126,16 @@ async function prepareQuery(pool: pg.Pool, query: ParsedQuery): Promise<Prepared
               FROM unnest(q.words) WITH ORDINALITY AS u(word, n)
             ), '[]') AS words
      FROM q`,
-    [query.text, query.words, query.phrases],
+    [parsed.text, parsed.words, parsed.phrases],
+    signal,
   );
   const row = rows[0];
   if (!row) throw new Error('Query preparation returned no row');
   return {
     qn: row.qn,
     qnLength: row.qn_length,
-    caseId: parseCaseId(query.text),
-    sourceId: parseSourceId(query.text),
+    caseId: parseCaseId(parsed.text),
+    sourceId: parseSourceId(parsed.text),
     tsq: row.tsq,
     phraseTsq: row.phrase_tsq,
     words: row.words,
@@ -324,8 +327,9 @@ interface SearchRow extends FindingRow {
   group_size: number;
 }
 
-export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<SearchPage> {
-  const prepared = await prepareQuery(pool, criteria.query);
+// Each statement runs on its own connection, so `signal` stops all of them (query.ts).
+export async function search(pool: pg.Pool, criteria: SearchCriteria, signal?: AbortSignal): Promise<SearchPage> {
+  const prepared = await prepareQuery(pool, criteria.query, signal);
 
   const params = new Params();
   const found = foundMatches(criteria, prepared, params);
@@ -386,8 +390,8 @@ export async function search(pool: pg.Pool, criteria: SearchCriteria): Promise<S
     FROM found JOIN findings f ON f.id = found.id GROUP BY f.type`;
 
   const [page, facets] = await Promise.all([
-    pool.query<SearchRow>(pageSql, params.values),
-    pool.query<{ type: FindingType; count: number }>(facetSql, facetParams.values),
+    query<SearchRow>(pool, pageSql, params.values, signal),
+    query<{ type: FindingType; count: number }>(pool, facetSql, facetParams.values, signal),
   ]);
 
   const typeCounts: TypeCounts = {};
