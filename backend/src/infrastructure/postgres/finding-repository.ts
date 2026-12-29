@@ -15,38 +15,48 @@ import { withTransaction } from './transaction.js';
 
 const BATCH_SIZE = 500;
 
-// Rows travel as one jsonb parameter per batch, so the statement has one parameter
-// however many rows it holds (Postgres allows at most 65535 per statement).
-const RECORD_COLUMNS = `
-  id uuid, source_id text, import_key text, type finding_type, type_raw text, entity text, entity_raw text,
-  source_label text, source_url text, source_raw text, observed_at timestamptz, observed_raw text,
-  notes text, lang text, exact_key text, dedup_key text, issues text[], raw jsonb`;
+// The columns an import writes, with their types in the jsonb rows. toRecord must fill each one,
+// so adding a column here is the only change the statement needs.
+const COLUMNS = {
+  id: 'uuid',
+  source_id: 'text',
+  import_key: 'text',
+  type: 'finding_type',
+  type_raw: 'text',
+  entity: 'text',
+  entity_raw: 'text',
+  source_label: 'text',
+  source_url: 'text',
+  source_raw: 'text',
+  observed_at: 'timestamptz',
+  observed_raw: 'text',
+  notes: 'text',
+  lang: 'text',
+  exact_key: 'text',
+  dedup_key: 'text',
+  issues: 'text[]',
+  raw: 'jsonb',
+} as const;
+type Column = keyof typeof COLUMNS;
 
-const COLUMN_NAMES = `
-  source_id, import_key, type, type_raw, entity, entity_raw, source_label, source_url, source_raw,
-  observed_at, observed_raw, notes, lang, exact_key, dedup_key, issues, raw`;
+const INSERTED = Object.keys(COLUMNS) as Column[];
+// id and import_key identify the row, so they are set on insert only, like first_ingest_run_id.
+const UPDATED = INSERTED.filter((column) => column !== 'id' && column !== 'import_key');
 
 // `issues` is compared without the flags this class sets itself after the insert,
 // so a re-run of the same file reports its rows as unchanged.
-// id and first_ingest_run_id are set on insert only and never updated.
+const stored = (column: Column) =>
+  column === 'issues' ? `array_remove(findings.issues, 'duplicate_source_id')` : `findings.${column}`;
+
+// Rows travel as one jsonb parameter per batch, so the statement has one parameter
+// however many rows it holds (Postgres allows at most 65535 per statement).
 const UPSERT = `
-  INSERT INTO findings (id, ${COLUMN_NAMES}, first_ingest_run_id)
-  SELECT id, ${COLUMN_NAMES}, $2 FROM jsonb_to_recordset($1::jsonb) AS r(${RECORD_COLUMNS})
-  ON CONFLICT (import_key) DO UPDATE SET
-    source_id = EXCLUDED.source_id, type = EXCLUDED.type, type_raw = EXCLUDED.type_raw,
-    entity = EXCLUDED.entity, entity_raw = EXCLUDED.entity_raw, source_label = EXCLUDED.source_label,
-    source_url = EXCLUDED.source_url, source_raw = EXCLUDED.source_raw, observed_at = EXCLUDED.observed_at,
-    observed_raw = EXCLUDED.observed_raw, notes = EXCLUDED.notes, lang = EXCLUDED.lang,
-    exact_key = EXCLUDED.exact_key, dedup_key = EXCLUDED.dedup_key, issues = EXCLUDED.issues, raw = EXCLUDED.raw
-  WHERE (findings.source_id, findings.type, findings.type_raw, findings.entity, findings.entity_raw,
-         findings.source_label, findings.source_url, findings.source_raw, findings.observed_at,
-         findings.observed_raw, findings.notes, findings.lang, findings.exact_key, findings.dedup_key,
-         array_remove(findings.issues, 'duplicate_source_id'), findings.raw)
-    IS DISTINCT FROM
-        (EXCLUDED.source_id, EXCLUDED.type, EXCLUDED.type_raw, EXCLUDED.entity, EXCLUDED.entity_raw,
-         EXCLUDED.source_label, EXCLUDED.source_url, EXCLUDED.source_raw, EXCLUDED.observed_at,
-         EXCLUDED.observed_raw, EXCLUDED.notes, EXCLUDED.lang, EXCLUDED.exact_key, EXCLUDED.dedup_key,
-         EXCLUDED.issues, EXCLUDED.raw)
+  INSERT INTO findings (${INSERTED.join(', ')}, first_ingest_run_id)
+  SELECT ${INSERTED.join(', ')}, $2
+  FROM jsonb_to_recordset($1::jsonb) AS r(${INSERTED.map((column) => `${column} ${COLUMNS[column]}`).join(', ')})
+  ON CONFLICT (import_key) DO UPDATE SET ${UPDATED.map((column) => `${column} = EXCLUDED.${column}`).join(', ')}
+  WHERE (${UPDATED.map(stored).join(', ')})
+    IS DISTINCT FROM (${UPDATED.map((column) => `EXCLUDED.${column}`).join(', ')})
   RETURNING (xmax = 0) AS inserted`;
 
 // Copies point to the first row of their group, over the whole table, so a copy in a
@@ -173,7 +183,7 @@ export class PostgresFindingRepository implements FindingRepository {
   }
 }
 
-function toRecord(finding: CleanFinding) {
+function toRecord(finding: CleanFinding): Record<Column, unknown> {
   return {
     id: finding.id,
     source_id: finding.sourceId,
