@@ -226,3 +226,8 @@ The task leaves several things open. Each one below and the decision made for it
 | Access control | Authentication is not mentioned, although the data comes from investigations | No authentication. The server listens on `127.0.0.1` only and accepts only known host names and origins |
 | Unknown id in `get_finding` | Not said whether an unknown id is an error | An unknown id returns a tool result marked as an error, which the agent can read. Invalid arguments return a protocol error (`-32602`) |
 | Older MCP clients | Only spec version 2026-07-28 is named | Only 2026-07-28 is supported. A client of an earlier version that starts with `initialize` gets an error naming the supported version |
+
+
+## Use of AI tools
+
+The project was built with the help of Claude Opus 5.5 in Claude Code. The author decided the stack, the architecture and how each data problem and ambiguity is handled, and Claude Code wrote most of the code, tests and documentation from those decisions. The author reviewed every change, tested the application manually and made every commit.
