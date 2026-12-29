@@ -7,6 +7,7 @@ import { createPool } from '../../src/infrastructure/postgres/pool.js';
 
 export interface TestDatabase {
   pool: pg.Pool;
+  url: string; // for a second pool with other settings, such as a statement timeout
   drop: () => Promise<void>;
 }
 
@@ -26,6 +27,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
 
   return {
     pool,
+    url: testUrl.toString(),
     drop: async () => {
       await pool.end();
       const cleanup = new pg.Client({ connectionString: url });

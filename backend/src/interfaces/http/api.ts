@@ -1,13 +1,14 @@
 // REST routes. They only validate input, call a use case and map the result.
 import express from 'express';
 import type { AmbiguousIdResponse, CasesResponse, FindingDetailResponse, SearchResponse, TypesResponse } from '@findings/types';
+import { QueryTimeoutError } from '../../application/errors.js';
 import { resolveFinding } from '../../application/get-finding.js';
 import { listCases } from '../../application/list-cases.js';
 import { listTypes } from '../../application/list-types.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
 import { defangUrlsInText } from '../../domain/normalize/defang.js';
-import { abortOnClose } from '../shared/abort.js';
+import { abortOnClose, TIMEOUT_MESSAGE } from '../shared/abort.js';
 import { noStore } from '../shared/inputs.js';
 import { createRateLimiter } from '../shared/rate-limit.js';
 import { toCaseDto, toFindingDto } from '../shared/dto.js';
@@ -44,6 +45,12 @@ export function apiRouter(repository: FindingRepository, searchesPerMinute: numb
       // Nobody is waiting for an answer.
       if (signal.aborted) {
         res.log.debug('search cancelled: the client left');
+        return;
+      }
+      // A narrower search may finish in time, so the answer says how.
+      if (error instanceof QueryTimeoutError) {
+        res.log.warn('search timed out');
+        sendError(res, 503, 'timeout', TIMEOUT_MESSAGE);
         return;
       }
       throw error;

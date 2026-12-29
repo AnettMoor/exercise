@@ -553,3 +553,15 @@ test('a search past the statement timeout is a tool error the agent can act on',
   assert.equal(res.body.result.isError, true);
   assert.equal(res.body.result.content[0].text, 'The search took too long. Narrow it with more words or filters.');
 });
+
+test('a lookup past the statement timeout is a tool error too', async () => {
+  const calls = [['get_finding', { id: '0190a3b4-0000-8000-8000-000000000001' }], ['list_cases', {}]] as const;
+  for (const [name, args] of calls) {
+    const { repository, app } = setup();
+    repository.failWith = new QueryTimeoutError();
+    const res = await call(app, name, args);
+    assert.equal(res.status, 200, name);
+    assert.equal(res.body.result.isError, true, name);
+    assert.equal(res.body.result.content[0].text, 'The database took too long to answer. Try again in a moment.', name);
+  }
+});

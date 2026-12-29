@@ -36,7 +36,7 @@ export class FakeRepository implements FindingRepository {
   stored: StoredFinding | null = null;
   related: Finding[] = [];
   sourceIdMatches: Finding[] = [];
-  failWith: Error | undefined;
+  failWith: Error | undefined; // thrown by search, getById and listCases
   // When set, search waits until its signal aborts, as a slow query would, and records the abort.
   hang = false;
   aborted: Promise<void> | undefined;
@@ -57,6 +57,7 @@ export class FakeRepository implements FindingRepository {
   }
 
   async getById(id: string): Promise<StoredFinding | null> {
+    if (this.failWith) throw this.failWith;
     return this.stored?.finding.id === id ? this.stored : null;
   }
 
@@ -77,6 +78,7 @@ export class FakeRepository implements FindingRepository {
   }
 
   async listCases(): Promise<CaseList> {
+    if (this.failWith) throw this.failWith;
     return {
       cases: [{ id: 'C-101', findings: 2, types: { domain: 2 }, firstSeen: new Date('2026-09-01T10:00:00Z'), lastSeen: null }],
       withoutCase: 1,

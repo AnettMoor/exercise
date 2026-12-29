@@ -5,7 +5,7 @@ import { resolveFinding } from '../../application/get-finding.js';
 import { listCases } from '../../application/list-cases.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { searchFindings } from '../../application/search-findings.js';
-import { TIMEOUT_MESSAGE } from '../shared/abort.js';
+import { LOOKUP_TIMEOUT_MESSAGE, TIMEOUT_MESSAGE } from '../shared/abort.js';
 import { toCasesResult, toDetailResult, toSearchResult, toolError, toolResult, type ToolResult } from './results.js';
 import { getFindingArgs, getFindingResult, listCasesArgs, listCasesResult, searchArgs, searchResult } from './schemas.js';
 
@@ -99,5 +99,12 @@ export async function callTool(repository: FindingRepository, name: string, inpu
     const problems = parsed.error.issues.map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`);
     return toolError(`Invalid arguments. ${problems.join('; ')}`);
   }
-  return (definition.run as (repository: FindingRepository, args: unknown, signal: AbortSignal) => Promise<ToolResult>)(repository, parsed.data, signal);
+  try {
+    return await (definition.run as (repository: FindingRepository, args: unknown, signal: AbortSignal) => Promise<ToolResult>)(repository, parsed.data, signal);
+  } catch (error) {
+    // search_findings answers its own timeouts with a hint to narrow the search. For any other
+    // tool the agent can only wait and call again, which a tool error lets it read.
+    if (error instanceof QueryTimeoutError) return toolError(LOOKUP_TIMEOUT_MESSAGE);
+    throw error;
+  }
 }

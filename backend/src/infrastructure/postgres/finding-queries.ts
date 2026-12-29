@@ -450,7 +450,8 @@ function toStored(row: StoredRow): StoredFinding {
 }
 
 export async function getById(pool: pg.Pool, id: string): Promise<StoredFinding | null> {
-  const { rows } = await pool.query<StoredRow>(
+  const { rows } = await query<StoredRow>(
+    pool,
     `SELECT ${STORED_COLUMNS} FROM findings f WHERE f.id = $1`,
     [id],
   );
@@ -458,7 +459,8 @@ export async function getById(pool: pg.Pool, id: string): Promise<StoredFinding 
 }
 
 export async function getCopyGroup(pool: pg.Pool, dedupKey: string): Promise<StoredFinding[]> {
-  const { rows } = await pool.query<StoredRow>(
+  const { rows } = await query<StoredRow>(
+    pool,
     `SELECT ${STORED_COLUMNS} FROM findings f
      WHERE f.dedup_key = $1 ORDER BY f.duplicate_of NULLS FIRST, f.source_id, f.id`,
     [dedupKey],
@@ -473,7 +475,8 @@ const NAME_TYPES: FindingType[] = ['username', 'pseudonym'];
 export async function getRelated(pool: pg.Pool, stored: StoredFinding, limit: number): Promise<Finding[]> {
   const { type } = stored.finding;
   const types = NAME_TYPES.includes(type) ? NAME_TYPES : [type];
-  const { rows } = await pool.query<FindingRow>(
+  const { rows } = await query<FindingRow>(
+    pool,
     `SELECT ${FINDING_COLUMNS} FROM findings f
      WHERE f.type = ANY ($1::finding_type[]) AND f.entity_norm = lower(f_unaccent($2)) AND f.dedup_key <> $3
      ORDER BY f.observed_at DESC NULLS LAST, f.id LIMIT $4`,
@@ -483,7 +486,8 @@ export async function getRelated(pool: pg.Pool, stored: StoredFinding, limit: nu
 }
 
 export async function findBySourceId(pool: pg.Pool, sourceId: string): Promise<Finding[]> {
-  const { rows } = await pool.query<FindingRow>(
+  const { rows } = await query<FindingRow>(
+    pool,
     `SELECT ${FINDING_COLUMNS} FROM findings f WHERE lower(f.source_id) = lower($1) ORDER BY f.ingested_at, f.id`,
     [sourceId],
   );
@@ -491,7 +495,8 @@ export async function findBySourceId(pool: pg.Pool, sourceId: string): Promise<F
 }
 
 export async function countTypes(pool: pg.Pool): Promise<TypeCounts> {
-  const { rows } = await pool.query<{ type: FindingType; count: number }>(
+  const { rows } = await query<{ type: FindingType; count: number }>(
+    pool,
     'SELECT type, count(*)::int AS count FROM findings GROUP BY type',
   );
   return Object.fromEntries(rows.map((row) => [row.type, row.count]));
@@ -499,19 +504,22 @@ export async function countTypes(pool: pg.Pool): Promise<TypeCounts> {
 
 export async function listCases(pool: pg.Pool): Promise<CaseList> {
   const [totals, types, without] = await Promise.all([
-    pool.query<{ id: string; findings: number; first_seen: Date | null; last_seen: Date | null }>(
+    query<{ id: string; findings: number; first_seen: Date | null; last_seen: Date | null }>(
+      pool,
       `SELECT c.id, count(f.id)::int AS findings, min(f.observed_at) AS first_seen, max(f.observed_at) AS last_seen
        FROM cases c
        LEFT JOIN finding_cases fc ON fc.case_id = c.id
        LEFT JOIN findings f ON f.id = fc.finding_id
        GROUP BY c.id ORDER BY c.id`,
     ),
-    pool.query<{ case_id: string; type: FindingType; count: number }>(
+    query<{ case_id: string; type: FindingType; count: number }>(
+      pool,
       `SELECT fc.case_id, f.type, count(*)::int AS count
        FROM finding_cases fc JOIN findings f ON f.id = fc.finding_id
        GROUP BY fc.case_id, f.type`,
     ),
-    pool.query<{ count: number }>(
+    query<{ count: number }>(
+      pool,
       `SELECT count(*)::int AS count FROM findings f WHERE ${IN_NO_CASE}`,
     ),
   ]);

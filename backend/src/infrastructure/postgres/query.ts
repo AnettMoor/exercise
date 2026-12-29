@@ -11,7 +11,7 @@ const QUERY_CANCELED = '57014';
 export async function query<R extends pg.QueryResultRow>(
   pool: pg.Pool,
   text: string,
-  values: unknown[],
+  values: unknown[] = [],
   signal?: AbortSignal,
 ): Promise<pg.QueryResult<R>> {
   signal?.throwIfAborted();

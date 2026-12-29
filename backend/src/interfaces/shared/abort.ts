@@ -13,3 +13,5 @@ export function abortOnClose(res: express.Response): AbortSignal {
 }
 
 export const TIMEOUT_MESSAGE = 'The search took too long. Narrow it with more words or filters.';
+// Any other read: there is nothing to narrow, only to try again.
+export const LOOKUP_TIMEOUT_MESSAGE = 'The database took too long to answer. Try again in a moment.';

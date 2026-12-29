@@ -8,7 +8,7 @@ import type { HealthResponse } from '@findings/types';
 import { QueryTimeoutError } from '../../application/errors.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { mcpRouter } from '../mcp/router.js';
-import { TIMEOUT_MESSAGE } from '../shared/abort.js';
+import { LOOKUP_TIMEOUT_MESSAGE } from '../shared/abort.js';
 import { apiRouter } from './api.js';
 import { sendError } from './error-response.js';
 
@@ -103,9 +103,10 @@ export function createApp({
       sendError(res, 400, 'bad_request', 'Invalid request', details);
       return;
     }
+    // The search route answers its own timeouts; this is any other read.
     if (error instanceof QueryTimeoutError) {
-      res.log.warn('search timed out');
-      sendError(res, 503, 'timeout', TIMEOUT_MESSAGE);
+      res.log.warn('query timed out');
+      sendError(res, 503, 'timeout', LOOKUP_TIMEOUT_MESSAGE);
       return;
     }
     // Errors Express raises itself for bad input, e.g. a malformed percent-encoding.

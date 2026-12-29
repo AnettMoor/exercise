@@ -267,6 +267,16 @@ test('a search past the statement timeout gives 503 with a hint to narrow it', a
   assert.deepEqual(res.body, { error: { code: 'timeout', message: 'The search took too long. Narrow it with more words or filters.' } });
 });
 
+test('a lookup past the statement timeout gives 503 with a hint to try again', async () => {
+  for (const path of ['/api/findings/0190a3b4-0000-8000-8000-000000000001', '/api/cases']) {
+    const { repository, app } = setup();
+    repository.failWith = new QueryTimeoutError();
+    const res = await request(app).get(path);
+    assert.equal(res.status, 503, path);
+    assert.deepEqual(res.body, { error: { code: 'timeout', message: 'The database took too long to answer. Try again in a moment.' } }, path);
+  }
+});
+
 test('a search stops when the client hangs up', { timeout: 5000 }, async () => {
   const { repository, app } = setup();
   repository.hang = true;
