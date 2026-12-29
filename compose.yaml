@@ -49,6 +49,11 @@ services:
       PORT: 3000
       ALLOWED_HOSTS: 127.0.0.1,localhost,[::1]
       ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+      # Taken from .env or the shell when set there; left unset otherwise, so the code defaults apply.
+      STATEMENT_TIMEOUT_MS:
+      MCP_CALLS_PER_MINUTE:
+      API_SEARCHES_PER_MINUTE:
+      TRUST_PROXY:
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
