@@ -50,11 +50,21 @@ function caseParam(value: string | null): string {
   return parseCaseId(value ?? '') ?? '';
 }
 
+// A malformed percent-encoding (`%E0`) is kept as written, so the API answers that no such
+// finding exists instead of the page failing to render.
+function decodeId(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 // Anything that doesn't fit is dropped, so a hand-edited or old link still opens.
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '');
   const finding = /^\/f\/([^/?#]+)$/.exec(path);
-  if (finding?.[1]) return { name: 'finding', id: decodeURIComponent(finding[1]) };
+  if (finding?.[1]) return { name: 'finding', id: decodeId(finding[1]) };
 
   const params = new URLSearchParams(path.split('?')[1] ?? '');
   const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | undefined =>

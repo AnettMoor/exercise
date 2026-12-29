@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AmbiguousIdResponse, FindingDto } from '@findings/types';
-import { ambiguousChoices, ApiError, getJson } from '../src/lib/api.ts';
+import { ambiguousChoices, ApiError, findingPath, getJson, isRequestableId } from '../src/lib/api.ts';
 
 const choice = { id: '0190a3b4-0000-8000-8000-000000000001', sourceId: 'F-10578' } as FindingDto;
 const ambiguous: AmbiguousIdResponse = {
@@ -32,4 +32,16 @@ test('other errors give no choices', () => {
   assert.equal(ambiguousChoices(new ApiError(404, 'Finding not found', { error: { code: 'not_found' } })), null);
   assert.equal(ambiguousChoices(new ApiError(409, 'x', null)), null);
   assert.equal(ambiguousChoices(new ApiError(409, 'x', { error: { code: 'ambiguous_id' } })), null);
+});
+
+test('ids the browser would read as path segments are not requested', () => {
+  for (const id of ['.', '..']) {
+    assert.equal(isRequestableId(id), false);
+    // What would happen otherwise: the request leaves /api/findings/<id>.
+    assert.notEqual(new URL(findingPath(id), 'http://localhost').pathname, `/api/findings/${id}`);
+  }
+  for (const id of ['F-10578', '0190a3b4-0000-8000-8000-000000000001', '...', '%E0']) {
+    assert.equal(isRequestableId(id), true);
+    assert.equal(new URL(findingPath(id), 'http://localhost').pathname, `/api/findings/${encodeURIComponent(id)}`);
+  }
 });

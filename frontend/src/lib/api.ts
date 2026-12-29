@@ -27,6 +27,12 @@ export function findingPath(id: string): string {
   return `/api/findings/${encodeURIComponent(id)}`;
 }
 
+// `.` and `..` survive encodeURIComponent, and the browser reads them as path segments:
+// /api/findings/. would ask the search endpoint instead. No finding has such an id.
+export function isRequestableId(id: string): boolean {
+  return id !== '.' && id !== '..';
+}
+
 // The findings to pick from when a finding link used a source id that several findings share.
 export function ambiguousChoices(error: Error | undefined): FindingDto[] | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;

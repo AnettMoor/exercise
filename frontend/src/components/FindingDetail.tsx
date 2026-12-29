@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { FindingDetailResponse, FindingDto } from '@findings/types';
-import { ambiguousChoices, ApiError, findingPath, useApi } from '../lib/api';
+import { ambiguousChoices, ApiError, findingPath, isRequestableId, useApi } from '../lib/api';
 import { formatCases, formatTime, LANGUAGE_LABELS, NO_ENTITY, NO_SOURCE } from '../lib/format';
 import { navigate } from '../lib/navigation';
 import { findingHash } from '../lib/route';
@@ -12,7 +12,8 @@ import { InternalLink } from './InternalLink';
 import { Source } from './Source';
 
 export function FindingDetail({ id, backTo }: { id: string; backTo: string }) {
-  const { data, error, loading, retry } = useApi<FindingDetailResponse>(findingPath(id));
+  const requestable = isRequestableId(id);
+  const { data, error, loading, retry } = useApi<FindingDetailResponse>(requestable ? findingPath(id) : null);
   const current = data?.finding.id === id ? data : undefined;
   const choices = ambiguousChoices(error);
   // A link by source id (#/f/F-10578) that names one finding: switch to that finding's own link.
@@ -21,6 +22,15 @@ export function FindingDetail({ id, backTo }: { id: string; backTo: string }) {
   useEffect(() => {
     if (resolvedId) navigate(findingHash(resolvedId), { replace: true });
   }, [resolvedId]);
+
+  if (!requestable) {
+    return (
+      <article className="detail">
+        <InternalLink to={backTo}>Back to results</InternalLink>
+        <ErrorBox>This is not a valid finding link.</ErrorBox>
+      </article>
+    );
+  }
 
   return (
     <article className="detail">

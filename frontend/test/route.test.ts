@@ -67,6 +67,10 @@ test('finding links by source id', () => {
   assert.deepEqual(parseHash('#/f/F-10578'), { name: 'finding', id: 'F-10578' });
 });
 
+test('a finding link with a malformed percent-encoding is kept as written', () => {
+  assert.deepEqual(parseHash('#/f/%E0'), { name: 'finding', id: '%E0' });
+});
+
 test('pagination stops at the last page the API accepts', () => {
   assert.equal(lastPage(0), 1);
   assert.equal(lastPage(41), 3);
