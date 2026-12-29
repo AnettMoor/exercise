@@ -14,23 +14,25 @@ const integer = (min: number, max: number) =>
     .transform(Number)
     .pipe(z.number().min(min).max(max));
 
-// `type=ip&type=email` or `type=ip,email`
-const typeList = z
-  .union([z.string(), z.array(z.string())])
-  .transform((value) => (Array.isArray(value) ? value : [value]).flatMap((part) => part.split(',')).map((part) => part.trim()))
-  .pipe(z.array(z.enum(FINDING_TYPES)).min(1).max(FINDING_TYPES.length));
+// `type=ip&type=email` or `type=ip,email`; the same for `issue`.
+const list = <T extends readonly [string, ...string[]]>(values: T) =>
+  z
+    .union([z.string(), z.array(z.string())])
+    .transform((value) => (Array.isArray(value) ? value : [value]).flatMap((part) => part.split(',')).map((part) => part.trim()))
+    .pipe(z.array(z.enum(values)).min(1).max(values.length));
 
 export const searchParams = fromBeforeTo(
   z.strictObject({
     q: queryText.optional(),
-    type: typeList.optional(),
+    type: list(FINDING_TYPES).optional(),
     case: caseFilter.optional(),
     source: sourceHost.optional(),
     sourceId: sourceIdFilter.optional(),
     from: instant(false).optional(),
     to: instant(true).optional(),
     hasIssues: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
-    issue: z.enum(ISSUE_FLAGS).optional(),
+    // Findings with any of these issues.
+    issue: list(ISSUE_FLAGS).optional(),
     view: z.enum(SEARCH_VIEWS).optional(),
     sort: z.enum(SEARCH_SORTS).optional(),
     limit: integer(1, MAX_LIMIT).default(DEFAULT_LIMIT),
@@ -51,7 +53,7 @@ export function toSearchRequest(p: SearchParams): SearchRequest & { limit: numbe
       from: p.from,
       to: p.to,
       hasIssues: p.hasIssues,
-      issue: p.issue,
+      issues: p.issue,
     },
     view: p.view,
     sort: p.sort,

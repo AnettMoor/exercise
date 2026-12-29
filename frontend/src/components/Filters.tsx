@@ -1,6 +1,6 @@
 import type { CasesResponse, FindingType, TypeCounts } from '@findings/types';
-import { keysOf, TYPE_LABELS, VIEW_LABELS } from '../lib/format';
-import { FINDING_TYPES, type SearchState } from '../lib/route';
+import { ISSUE_TEXT, keysOf, TYPE_LABELS, VIEW_LABELS } from '../lib/format';
+import { FINDING_TYPES, TYPE_PROBLEMS, type SearchState } from '../lib/route';
 import { CaseFilter } from './CaseFilter';
 
 interface Props {
@@ -63,11 +63,30 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
 
       <fieldset>
         <legend>Data issues</legend>
-        <select aria-label="Data issues" value={state.hasIssues} onChange={(e) => onChange({ hasIssues: e.target.value as SearchState['hasIssues'] })}>
+        <select
+          aria-label="Data issues"
+          value={state.hasIssues}
+          onChange={(e) => {
+            const hasIssues = e.target.value as SearchState['hasIssues'];
+            // Without issues there can't be a type problem.
+            onChange({ hasIssues, typeProblem: hasIssues === 'false' ? false : state.typeProblem });
+          }}
+        >
           <option value="">Any</option>
           <option value="true">Only with issues</option>
           <option value="false">Only without issues</option>
         </select>
+        <label className="check" title={TYPE_PROBLEMS.map((issue) => ISSUE_TEXT[issue]).join('\n')}>
+          <input
+            type="checkbox"
+            checked={state.typeProblem}
+            onChange={(e) => {
+              const typeProblem = e.target.checked;
+              onChange({ typeProblem, hasIssues: typeProblem && state.hasIssues === 'false' ? '' : state.hasIssues });
+            }}
+          />
+          Type problem
+        </label>
       </fieldset>
     </aside>
   );

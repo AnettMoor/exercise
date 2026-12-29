@@ -151,7 +151,10 @@ test('filters: type, case, no case, source, time range, issues', async () => {
   assert.equal((await search('', { filters: { source: 'forum.example' } })).total, records.length);
   assert.deepEqual(await ids('', { filters: { from: new Date('2026-09-03T00:00:00Z') } }), ['F-6']);
   assert.deepEqual(await ids('', { filters: { to: new Date('2026-09-02T00:00:00Z') } }), ['F-1', 'F-2', 'F-3']);
-  assert.deepEqual(await ids('', { filters: { issue: 'missing_case' } }), ['F-4', 'F-5']);
+  assert.deepEqual(await ids('', { filters: { issues: ['missing_case'] } }), ['F-4', 'F-5']);
+  // Any of the issues, not all of them.
+  assert.deepEqual(await ids('', { filters: { issues: ['missing_case', 'unknown_type'] } }), ['F-4', 'F-5']);
+  assert.deepEqual(await ids('', { filters: { issues: ['unknown_type'] } }), []);
 });
 
 test('type counts ignore the type filter, the total respects it', async () => {

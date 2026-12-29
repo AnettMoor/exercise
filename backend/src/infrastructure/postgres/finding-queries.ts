@@ -152,7 +152,7 @@ function filterConditions(criteria: SearchCriteria, params: Params): string[] {
   if (filters.from) where.push(`f.observed_at >= ${params.add(filters.from)}`);
   if (filters.to) where.push(`f.observed_at < ${params.add(filters.to)}`);
   if (filters.hasIssues !== undefined) where.push(filters.hasIssues ? 'cardinality(f.issues) > 0' : 'cardinality(f.issues) = 0');
-  if (filters.issue) where.push(`${params.add(filters.issue)} = ANY (f.issues)`);
+  if (filters.issues?.length) where.push(`f.issues && ${params.add(filters.issues)}::text[]`);
   return where;
 }
 

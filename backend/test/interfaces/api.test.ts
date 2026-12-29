@@ -29,7 +29,7 @@ test('search parameters reach the use case', async () => {
     from: new Date('2026-09-01T00:00:00Z'),
     to: new Date('2026-10-01T00:00:00Z'), // a date as `to` includes that day
     hasIssues: false,
-    issue: 'missing_notes',
+    issues: ['missing_notes'],
   });
   assert.equal(repository.criteria?.view, 'unique');
   assert.equal(repository.criteria?.sort, 'oldest');
@@ -48,6 +48,14 @@ test('case accepts C-104, c-104 and c104 and passes C-104 on', async () => {
   for (const spelling of ['C-104', 'c-104', 'c104']) {
     await request(app).get(`/api/findings?case=${spelling}`).expect(200);
     assert.equal(repository.criteria?.filters.caseId, 'C-104');
+  }
+});
+
+test('issue takes several issues, like type', async () => {
+  const { repository, app } = setup();
+  for (const query of ['issue=type_mismatch,unknown_type', 'issue=type_mismatch&issue=unknown_type']) {
+    await request(app).get(`/api/findings?${query}`).expect(200);
+    assert.deepEqual(repository.criteria?.filters.issues, ['type_mismatch', 'unknown_type'], query);
   }
 });
 

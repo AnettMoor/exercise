@@ -1,7 +1,7 @@
 // The app's state lives in the URL hash, so a search can be shared and the back button works.
 //   #/?q=phishing&type=ip,email&view=unique&page=2   search, filters named as in the API
 //   #/f/<finding id>                                   one finding
-import { MAX_OFFSET, parseCaseId, type FindingType, type SearchSort, type SearchView } from '@findings/types';
+import { MAX_OFFSET, parseCaseId, type FindingType, type IssueFlag, type SearchSort, type SearchView } from '@findings/types';
 import { keysOf, SORT_LABELS, TYPE_LABELS, VIEW_LABELS } from './format';
 
 export const FINDING_TYPES = keysOf(TYPE_LABELS);
@@ -16,11 +16,16 @@ export function lastPage(total: number): number {
 
 export type IssueFilter = '' | 'true' | 'false';
 
+// The issues behind the "Type problem" filter: a declared type that contradicts the entity, and a
+// type that is missing or not one we know.
+export const TYPE_PROBLEMS: readonly IssueFlag[] = ['type_mismatch', 'unknown_type'];
+
 export interface SearchState {
   q: string;
   types: FindingType[];
   caseId: string; // '' any, 'none' without a case, or C-123
   hasIssues: IssueFilter;
+  typeProblem: boolean; // only findings with one of TYPE_PROBLEMS
   from: string; // YYYY-MM-DD, UTC
   to: string;
   view: SearchView;
@@ -35,6 +40,7 @@ export const EMPTY_SEARCH: SearchState = {
   types: [],
   caseId: '',
   hasIssues: '',
+  typeProblem: false,
   from: '',
   to: '',
   view: 'all',
@@ -70,6 +76,9 @@ export function parseHash(hash: string): Route {
   const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | undefined =>
     allowed.find((option) => option === value);
   const page = Number(params.get('page'));
+  const issues = (params.get('issue') ?? '').split(',');
+  const typeProblem = TYPE_PROBLEMS.every((issue) => issues.includes(issue));
+  const hasIssues = pick(params.get('hasIssues'), ['true', 'false'] as const) ?? '';
 
   return {
     name: 'search',
@@ -77,7 +86,9 @@ export function parseHash(hash: string): Route {
       q: params.get('q') ?? '',
       types: (params.get('type') ?? '').split(',').flatMap((t) => pick(t, FINDING_TYPES) ?? []),
       caseId: caseParam(params.get('case')),
-      hasIssues: pick(params.get('hasIssues'), ['true', 'false'] as const) ?? '',
+      // A finding with a type problem has an issue, so "without issues" can't go with it.
+      hasIssues: typeProblem && hasIssues === 'false' ? '' : hasIssues,
+      typeProblem,
       from: DATE.test(params.get('from') ?? '') ? params.get('from')! : '',
       to: DATE.test(params.get('to') ?? '') ? params.get('to')! : '',
       view: pick(params.get('view'), VIEWS) ?? 'all',
@@ -95,6 +106,7 @@ function filterParams(state: SearchState, q: string): URLSearchParams {
   if (state.types.length) params.set('type', state.types.join(','));
   if (state.caseId) params.set('case', state.caseId);
   if (state.hasIssues) params.set('hasIssues', state.hasIssues);
+  if (state.typeProblem) params.set('issue', TYPE_PROBLEMS.join(','));
   if (state.from) params.set('from', state.from);
   if (state.to) params.set('to', state.to);
   if (state.view !== 'all') params.set('view', state.view);

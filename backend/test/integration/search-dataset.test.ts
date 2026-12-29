@@ -201,7 +201,14 @@ describe('search on the real dataset', { skip }, () => {
   });
 
   test('prompt-injection notes are findable and flagged', async () => {
-    const page = await search('', { filters: { issue: 'suspicious_instructions' } });
+    const page = await search('', { filters: { issues: ['suspicious_instructions'] } });
     assert.equal(page.total, 4);
+  });
+
+  // The UI's "Type problem" filter: 5 contradicting types and F-10142's `url`.
+  test('a type problem is either a mismatch or a type that is not recognised', async () => {
+    const page = await search('', { filters: { issues: ['type_mismatch', 'unknown_type'] } });
+    assert.equal(page.total, 6);
+    assert.ok(page.items.some((hit) => hit.finding.sourceId === 'F-10142'));
   });
 });

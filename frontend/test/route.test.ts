@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_SEARCH, findingHash, lastPage, parseHash, searchHash, searchPath, type SearchState } from '../src/lib/route.ts';
+import { EMPTY_SEARCH, findingHash, lastPage, parseHash, searchHash, searchPath, TYPE_PROBLEMS, type SearchState } from '../src/lib/route.ts';
 
 const full: SearchState = {
   q: 'phishing "leaked chat" & 100%',
   types: ['ip', 'username'],
   caseId: 'C-101',
   hasIssues: 'true',
+  typeProblem: true,
   from: '2026-09-01',
   to: '2026-09-30',
   view: 'unique',
@@ -89,4 +90,28 @@ test('a hash that is not an app route still gives an app route back', () => {
   }
   const route = parseHash('#?q=phishing');
   assert.equal(route.name === 'search' && searchHash(route.search), '#/?q=phishing');
+});
+
+test('the type problem filter asks the API for either type issue', () => {
+  const state = { ...EMPTY_SEARCH, typeProblem: true };
+  assert.equal(new URLSearchParams(searchPath(state).split('?')[1]).get('issue'), 'type_mismatch,unknown_type');
+  assert.equal(searchHash(state), '#/?issue=type_mismatch%2Cunknown_type');
+  assert.equal(new URLSearchParams(searchPath(EMPTY_SEARCH).split('?')[1]).get('issue'), null);
+});
+
+test('a link reads the type problem filter in any order, and only with both issues', () => {
+  const read = (hash: string) => {
+    const route = parseHash(hash);
+    return route.name === 'search' && route.search.typeProblem;
+  };
+  assert.equal(read(`#/?issue=${TYPE_PROBLEMS.join(',')}`), true);
+  assert.equal(read('#/?issue=unknown_type,type_mismatch'), true);
+  assert.equal(read('#/?issue=type_mismatch'), false);
+  assert.equal(read('#/?issue=everything'), false);
+});
+
+test('a link with a type problem and "without issues" keeps the type problem', () => {
+  const route = parseHash('#/?issue=type_mismatch,unknown_type&hasIssues=false');
+  assert.equal(route.name === 'search' && route.search.typeProblem, true);
+  assert.equal(route.name === 'search' && route.search.hasIssues, '');
 });

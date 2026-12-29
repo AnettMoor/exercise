@@ -38,7 +38,7 @@ export interface SearchFilters {
   from?: Date; // observed at or after
   to?: Date; // observed before
   hasIssues?: boolean;
-  issue?: IssueFlag;
+  issues?: IssueFlag[]; // any of these
 }
 
 export const SEARCH_SORTS = ['relevance', 'newest', 'oldest'] as const;
