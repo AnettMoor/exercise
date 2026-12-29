@@ -1,6 +1,6 @@
 import type { CasesResponse, FindingType, TypeCounts } from '@findings/types';
 import { keysOf, TYPE_LABELS, VIEW_LABELS } from '../lib/format';
-import { FINDING_TYPES, type SearchState } from '../lib/route';
+import { FINDING_TYPES, typeOptions, type SearchState } from '../lib/route';
 import { CaseFilter } from './CaseFilter';
 
 interface Props {
@@ -35,7 +35,7 @@ export function Filters({ state, typeCounts, cases, onChange }: Props) {
 
       <fieldset>
         <legend>Type</legend>
-        {FINDING_TYPES.filter((type) => type !== 'unknown' || typeCounts?.unknown).map((type) => (
+        {typeOptions(typeCounts, state.types).map((type) => (
           <label key={type} className="check">
             <input type="checkbox" checked={state.types.includes(type)} onChange={() => toggleType(type)} />
             {TYPE_LABELS[type]}

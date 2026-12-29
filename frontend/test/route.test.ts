@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_SEARCH, findingHash, lastPage, parseHash, searchHash, searchPath, type SearchState } from '../src/lib/route.ts';
+import { EMPTY_SEARCH, findingHash, lastPage, parseHash, searchHash, searchPath, typeOptions, type SearchState } from '../src/lib/route.ts';
 
 const full: SearchState = {
   q: 'phishing "leaked chat" & 100%',
@@ -89,4 +89,13 @@ test('a hash that is not an app route still gives an app route back', () => {
   }
   const route = parseHash('#?q=phishing');
   assert.equal(route.name === 'search' && searchHash(route.search), '#/?q=phishing');
+});
+
+test('the unknown type is offered when there are such findings or it is selected', () => {
+  assert.ok(!typeOptions(undefined, []).includes('unknown'));
+  assert.ok(!typeOptions({ unknown: 0, ip: 3 }, ['ip']).includes('unknown'));
+  assert.ok(typeOptions({ unknown: 2 }, []).includes('unknown'));
+  // A link with type=unknown and no unknown findings: the filter must stay visible to untick.
+  assert.ok(typeOptions({ ip: 3 }, ['unknown']).includes('unknown'));
+  assert.ok(typeOptions(undefined, ['unknown']).includes('unknown'));
 });
