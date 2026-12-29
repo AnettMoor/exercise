@@ -11,7 +11,8 @@ if (!engines.startsWith(`>=${expected} `)) {
 }
 
 if (existsSync('Containerfile')) {
-  const images = [...readFileSync('Containerfile', 'utf8').matchAll(/^FROM\s+node:([\w.]+?)(?:-\S+)?(?:\s|$)/gm)];
+  // `node:26.8.1-trixie-slim`, with or without a registry path such as `docker.io/library/`.
+  const images = [...readFileSync('Containerfile', 'utf8').matchAll(/^FROM\s+(?:\S+\/)?node:([\w.]+?)(?:-\S+)?(?:\s|$)/gm)];
   if (images.length === 0) problems.push('Containerfile has no node base image');
   for (const [, version] of images) {
     if (version !== expected) problems.push(`Containerfile uses node:${version}, .nvmrc says ${expected}`);
