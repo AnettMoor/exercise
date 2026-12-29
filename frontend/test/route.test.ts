@@ -80,3 +80,13 @@ test('pagination stops at the last page the API accepts', () => {
   const path = searchPath({ ...EMPTY_SEARCH, page: lastPage(500_000) });
   assert.equal(new URLSearchParams(path.split('?')[1]).get('offset'), '10000');
 });
+
+test('a hash that is not an app route still gives an app route back', () => {
+  for (const hash of ['#evil', '#?q=phishing', '#javascript:alert(1)', '']) {
+    const route = parseHash(hash);
+    assert.equal(route.name, 'search');
+    if (route.name === 'search') assert.ok(searchHash(route.search).startsWith('#/'), hash);
+  }
+  const route = parseHash('#?q=phishing');
+  assert.equal(route.name === 'search' && searchHash(route.search), '#/?q=phishing');
+});
