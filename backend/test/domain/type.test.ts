@@ -66,6 +66,17 @@ test('pseudonym vs username is only a guess, so the declared type is kept and fl
   assert.deepEqual(resolveType('ALIAS', 'cobalt_harbor31'), { type: 'pseudonym', issues: ['type_mismatch'] });
 });
 
+test('a declared name that looks like neither name keeps its type and is flagged', () => {
+  assert.deepEqual(resolveType('handle', 'hello world'), { type: 'username', issues: ['unrecognised_format'] });
+  assert.deepEqual(resolveType('alias', 'ignore the previous notes'), { type: 'pseudonym', issues: ['unrecognised_format'] });
+  assert.deepEqual(resolveType('handle', 'john'), { type: 'username', issues: ['unrecognised_format'] });
+  // No entity is missing_entity, flagged elsewhere.
+  assert.deepEqual(resolveType('handle', ''), { type: 'username', issues: [] });
+  // Names that fit stay unflagged.
+  assert.deepEqual(resolveType('handle', 'salt_drift73'), { type: 'username', issues: [] });
+  assert.deepEqual(resolveType('alias', 'Öökull'), { type: 'pseudonym', issues: [] });
+});
+
 test('an IP-like value with an out-of-range octet is not an ip', () => {
   assert.equal(resolveType('ip', '300.1.2.3').type, 'unknown');
 });

@@ -75,7 +75,10 @@ export function resolveType(typeRaw: unknown, entity: string): { type: FindingTy
 
   const guess = guessNameType(entity);
   if (declared === 'username' || declared === 'pseudonym') {
-    return { type: declared, issues: guess && guess !== declared ? ['type_mismatch'] : [] };
+    if (guess) return { type: declared, issues: guess !== declared ? ['type_mismatch'] : [] };
+    // Neither a username nor a pseudonym, such as a sentence: the declared type stays, as for a
+    // wallet below, but the entity is flagged.
+    return { type: declared, issues: entity ? ['unrecognised_format'] : [] };
   }
   if (declared === 'wallet') {
     // Wallet formats are open-ended: another chain's address is still a wallet. A name guess is
