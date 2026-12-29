@@ -92,7 +92,7 @@ Without authentication, the log can only record the client's address, not the us
 
 - **XSS.** React escapes everything it renders, and lint rules ban `dangerouslySetInnerHTML`, computed links and `window.open`. A Content-Security-Policy allows scripts only from the app itself.
 - **CSRF.** There are no cookies or sessions to abuse. The REST API is read-only, and MCP accepts only JSON `POST` requests with an allowed `Origin`.
-- **SQL injection.** User input reaches the database only as query parameters.
+- **SQL injection.** User input reaches the database only as query parameters, never as part of the SQL text. For simplicity the server connects as the database superuser, who can run shell commands on the database server (`COPY ... TO PROGRAM`). An injection, if one were ever introduced, could therefore run commands there. A production system would connect with a read-only role.
 - **OS command injection.** The app never runs shell commands.
 
 ### Opening a source
@@ -158,7 +158,7 @@ For example: http://127.0.0.1:3000/api/findings?q=phishing&type=email
 
 ### MCP
 
-The MCP endpoint is `/mcp`, using Streamable HTTP and spec version 2026-07-28.
+The MCP endpoint is `/mcp`, using Streamable HTTP and spec version 2026-07-28. A client can call `server/discover` to get the supported version, the server's capabilities and short instructions. There are no sessions or server-sent streams, so only `POST` is accepted, and `GET` or `DELETE` gets `405 Method Not Allowed`.
 
 | Tool | Arguments |
 |---|---|
