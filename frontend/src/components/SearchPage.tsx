@@ -3,7 +3,7 @@ import { MAX_QUERY_LENGTH, type CasesResponse, type SearchResponse } from '@find
 import { useApi } from '../lib/api';
 import { SORT_LABELS } from '../lib/format';
 import { navigate } from '../lib/navigation';
-import { PAGE_SIZE, parseHash, searchHash, searchPath, type SearchState } from '../lib/route';
+import { parseHash, resultRange, searchHash, searchPath, type SearchState } from '../lib/route';
 import { ErrorBox } from './ErrorBox';
 import { Filters } from './Filters';
 import { Pagination } from './Pagination';
@@ -42,7 +42,6 @@ export function SearchPage({ state }: { state: SearchState }) {
   }
 
   const data = search.data;
-  const first = (state.page - 1) * PAGE_SIZE + 1;
 
   return (
     <div className="layout">
@@ -83,7 +82,7 @@ export function SearchPage({ state }: { state: SearchState }) {
             : data
               ? data.total === 0
                 ? 'No findings match.'
-                : `${first}-${first + data.items.length - 1} of ${data.total} ${state.view === 'unique' ? 'unique findings' : 'records'}`
+                : `${resultRange(state.page, data.items.length, data.total)} ${state.view === 'unique' ? 'unique findings' : 'records'}`
               : 'Loading...'}
           {search.loading && data && <span className="muted"> updating...</span>}
         </p>

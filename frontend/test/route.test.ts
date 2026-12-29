@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_SEARCH, findingHash, lastPage, parseHash, searchHash, searchPath, TYPE_PROBLEMS, type SearchState } from '../src/lib/route.ts';
+import {
+  EMPTY_SEARCH,
+  findingHash,
+  lastPage,
+  parseHash,
+  previousPage,
+  resultRange,
+  searchHash,
+  searchPath,
+  TYPE_PROBLEMS,
+  type SearchState,
+} from '../src/lib/route.ts';
 
 const full: SearchState = {
   q: 'phishing "leaked chat" & 100%',
@@ -114,4 +125,17 @@ test('a link with a type problem and "without issues" keeps the type problem', (
   const route = parseHash('#/?issue=type_mismatch,unknown_type&hasIssues=false');
   assert.equal(route.name === 'search' && route.search.typeProblem, true);
   assert.equal(route.name === 'search' && route.search.hasIssues, '');
+});
+
+test('the result range counts from the page, and a page past the last result shows only the total', () => {
+  assert.equal(resultRange(1, 20, 1032), '1-20 of 1032');
+  assert.equal(resultRange(52, 12, 1032), '1021-1032 of 1032');
+  // page=101: offset 2000, no items. It used to read "2001-2000 of 1032".
+  assert.equal(resultRange(101, 0, 1032), '1032');
+});
+
+test('previous from a page past the last result goes to the last page', () => {
+  assert.equal(previousPage(3, 1032), 2);
+  assert.equal(previousPage(101, 1032), 52);
+  assert.equal(previousPage(5, 0), 1);
 });

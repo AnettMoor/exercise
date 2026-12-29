@@ -14,6 +14,18 @@ export function lastPage(total: number): number {
   return Math.max(1, Math.min(Math.ceil(total / PAGE_SIZE), Math.floor(MAX_OFFSET / PAGE_SIZE) + 1));
 }
 
+// The page before `page`. From a page past the last one (an old or hand-edited link), the last page.
+export function previousPage(page: number, total: number): number {
+  return Math.max(1, Math.min(page - 1, lastPage(total)));
+}
+
+// `21-40 of 1032` for the results on `page`. A page past the last result has no range, only the total.
+export function resultRange(page: number, shown: number, total: number): string {
+  if (shown === 0) return String(total);
+  const first = (page - 1) * PAGE_SIZE + 1;
+  return `${first}-${first + shown - 1} of ${total}`;
+}
+
 export type IssueFilter = '' | 'true' | 'false';
 
 // The issues behind the "Type problem" filter: a declared type that contradicts the entity, and a

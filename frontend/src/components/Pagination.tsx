@@ -1,11 +1,11 @@
-import { lastPage, PAGE_SIZE } from '../lib/route';
+import { lastPage, PAGE_SIZE, previousPage } from '../lib/route';
 
 export function Pagination({ page, total, onPage }: { page: number; total: number; onPage: (page: number) => void }) {
   const pages = lastPage(total);
   if (pages === 1) return null;
   return (
     <nav className="pagination" aria-label="Pages">
-      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+      <button type="button" disabled={page <= 1} onClick={() => onPage(previousPage(page, total))}>
         Previous
       </button>
       <span>
