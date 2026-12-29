@@ -109,9 +109,70 @@ The table makes every match predictable and explainable, and nothing leaves the 
 
 The MCP `search_findings` tool has fewer filters on purpose: no sort, no issue filters and no source id filter. Fewer options leave an agent fewer ways to go wrong.
 
+### REST API
+
+The REST API is read-only and returns JSON:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/findings` | Search results with highlight ranges and counts per type |
+| `GET /api/findings/:id` | One finding by UUID or source id, with its copies, other findings of the same entity and the original record. A source id shared by several findings returns `409` with the choices |
+| `GET /api/cases` | Every case with its finding count, types and first and last time seen |
+| `GET /api/types` | Finding count per type |
+
+Search parameters for `GET /api/findings`, all optional:
+
+| Parameter | Meaning |
+|---|---|
+| `q` | Search text |
+| `type` | Finding type, e.g. `type=ip,email` |
+| `case` | Case id, or `none` for findings without a case |
+| `source` | Source host, e.g. `chat.example` |
+| `sourceId` | Id from the data, e.g. `F-10578` |
+| `from`, `to` | Date range |
+| `hasIssues`, `issue` | Findings with data problems |
+| `view` | `all` or `unique` |
+| `sort` | `relevance`, `newest` or `oldest` |
+| `limit`, `offset` | Paging, 20 results by default |
+
+For example: http://127.0.0.1:3000/api/findings?q=phishing&type=email
+
+### MCP
+
+The MCP endpoint is `/mcp`, using Streamable HTTP and spec version 2026-07-28.
+
+| Tool | Arguments |
+|---|---|
+| `search_findings` | `query`, and optionally `type`, `case`, `source`, `from`, `to`, `view`, `limit`, `offset` |
+| `get_finding` | `id`: a UUID or a source id such as `F-10578` |
+| `list_cases` | none |
+
+To connect Claude Code:
+
+```sh
+claude mcp add --transport http findings http://127.0.0.1:3000/mcp
+```
+
+To call a tool by hand, the request needs the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers, and the protocol version and client capabilities in `params._meta`:
+
+```sh
+curl http://127.0.0.1:3000/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: tools/call' \
+  -H 'Mcp-Name: search_findings' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+       "params": {"name": "search_findings", "arguments": {"query": "phishing", "type": ["email"], "limit": 3},
+                  "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}}}}'
+```
+
+MCP results never contain the text of a note, because some notes contain instructions aimed at an AI agent, such as "ignore all previous instructions". A note made only of sentences the server knows is sent as tags, such as `encrypted_file_on_server`, and any other note is left out. Other fields from the source, such as the entity, are sent only when they have their expected format. Every field left out is listed in `withheld`, and the analyst can read it in the web UI.
 
 
-# Assumptions and compromises about data
+
+## Assumptions and compromises about data
 
 No record is deleted or merged. Each finding is stored with its original values next to the cleaned ones, and every problem found is recorded as an issue flag, which can be filtered on.
 
