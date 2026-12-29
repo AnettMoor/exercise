@@ -1,16 +1,10 @@
 // The app's state lives in the URL hash, so a search can be shared and the back button works.
 //   #/?q=phishing&type=ip,email&view=unique&page=2   search, filters named as in the API
 //   #/f/<finding id>                                   one finding
-import { MAX_OFFSET, parseCaseId, type FindingType, type SearchSort, type SearchView, type TypeCounts } from '@findings/types';
+import { MAX_OFFSET, parseCaseId, type FindingType, type SearchSort, type SearchView } from '@findings/types';
 import { keysOf, SORT_LABELS, TYPE_LABELS, VIEW_LABELS } from './format';
 
 export const FINDING_TYPES = keysOf(TYPE_LABELS);
-
-// The type filters to offer. `unknown` only when there are such findings, or when it is selected,
-// so a link with `type=unknown` can still be unticked.
-export function typeOptions(typeCounts: TypeCounts | undefined, selected: readonly FindingType[]): FindingType[] {
-  return FINDING_TYPES.filter((type) => type !== 'unknown' || Boolean(typeCounts?.unknown) || selected.includes(type));
-}
 const VIEWS = keysOf(VIEW_LABELS);
 const SORTS = keysOf(SORT_LABELS);
 export const PAGE_SIZE = 20;
