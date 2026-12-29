@@ -67,7 +67,10 @@ export function resolveType(typeRaw: unknown, entity: string): { type: FindingTy
   const fromFormat = typeFromFormat(entity);
 
   if (fromFormat) {
-    return { type: fromFormat, issues: declared === fromFormat ? [] : ['type_mismatch'] };
+    if (declared === fromFormat) return { type: fromFormat, issues: [] };
+    // Only a known type can mismatch. A missing or unknown one (`url`) is not recognised, as for a
+    // name below.
+    return { type: fromFormat, issues: [declared ? 'type_mismatch' : 'unknown_type'] };
   }
 
   const guess = guessNameType(entity);

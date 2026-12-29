@@ -39,7 +39,8 @@ describe('real dataset', { skip }, () => {
 
   test('issue counts match the profiling', () => {
     assert.deepEqual(report.issues, {
-      type_mismatch: 6,
+      type_mismatch: 5,
+      unknown_type: 1,
       missing_notes: 7,
       html_in_notes: 6,
       suspicious_instructions: 4,

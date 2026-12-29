@@ -16,12 +16,19 @@ test('type values are trimmed, lowercased and mapped to the task terms', () => {
   );
 });
 
-// The six contradictions in the data.
+// The contradictions in the data.
 test('the entity format wins over a contradicting declared type', () => {
   assert.deepEqual(resolveType('ipv4', 'tundra-ember.test'), { type: 'domain', issues: ['type_mismatch'] });
   assert.deepEqual(resolveType('Domain', '192.0.2.14'), { type: 'ip', issues: ['type_mismatch'] });
   assert.deepEqual(resolveType('Handle', 'vortex.raven@nimbus-salt.test'), { type: 'email', issues: ['type_mismatch'] });
-  assert.deepEqual(resolveType('url', 'zephyr.nimbus@salt-flat.test'), { type: 'email', issues: ['type_mismatch'] });
+});
+
+// F-10142: `url` is not a type, so there is nothing to contradict.
+test('a type word that is not a type is not recognised, whatever the entity is', () => {
+  assert.deepEqual(resolveType('url', 'zephyr.nimbus@salt-flat.test'), { type: 'email', issues: ['unknown_type'] });
+  assert.deepEqual(resolveType('url', 'salt_drift73'), { type: 'username', issues: ['unknown_type'] });
+  assert.deepEqual(resolveType('url', 'Öökull'), { type: 'pseudonym', issues: ['unknown_type'] });
+  assert.deepEqual(resolveType(42, '192.0.2.14'), { type: 'ip', issues: ['unknown_type'] });
 });
 
 test('a declared ip that is not an ip falls back to the name guess', () => {
@@ -66,6 +73,14 @@ test('an IP-like value with an out-of-range octet is not an ip', () => {
 test('an unrecognised type with an unrecognisable entity is unknown', () => {
   assert.deepEqual(resolveType('person', 'some thing'), { type: 'unknown', issues: ['unknown_type'] });
   assert.deepEqual(resolveType(undefined, 'salt_drift73'), { type: 'username', issues: ['unknown_type'] });
+});
+
+test('a record without a type is typed from its entity and flagged as missing a type, not as a mismatch', () => {
+  for (const typeRaw of [undefined, null, '', '  ']) {
+    assert.deepEqual(resolveType(typeRaw, '192.0.2.14'), { type: 'ip', issues: ['unknown_type'] });
+    assert.deepEqual(resolveType(typeRaw, 'harbor.lumen@flat-quill.test'), { type: 'email', issues: ['unknown_type'] });
+    assert.deepEqual(resolveType(typeRaw, 'tundra-salt.test'), { type: 'domain', issues: ['unknown_type'] });
+  }
 });
 
 test('an entity has a format when it is an ip, email, wallet, domain, username or pseudonym', () => {
