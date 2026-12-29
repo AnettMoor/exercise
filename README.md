@@ -95,6 +95,10 @@ Without authentication, the log can only record the client's address, not the us
 - **SQL injection.** User input reaches the database only as query parameters.
 - **OS command injection.** The app never runs shell commands.
 
+### Opening a source
+
+Opening a source page reveals the analyst's IP address to its server, which may belong to the actor under investigation. The button shows the full URL and asks for confirmation, then opens the page in a new tab with `noopener` and `noreferrer`, so the page gets neither the app's address nor a handle to its tab. The app cannot hide the IP address; a production system would open sources through an isolated browser or a proxy.
+
 ### How a search is run
 
 The query is cleaned of hidden characters and extra spaces, then split into words and `"quoted phrases"`. A query over 200 characters, 10 words or 3 phrases is rejected rather than shortened, because every word must match and a dropped word would widen the results.
@@ -108,7 +112,7 @@ The search itself is one SQL query in PostgreSQL. Entities and notes are stored 
 
 If nothing matches, the search falls back to trigram similarity on the entity and the notes, so a misspelling such as `salt_drfit73` still finds `salt_drift73`. This is not used for quoted phrases or queries shorter than 4 characters, since it would add many unrelated near-misses.
 
-The filters are applied in the same query. An exact entity, source id or case id match ranks first, then a partial entity match, then matches in the notes. Newer findings come first among equals. The highlighted parts come from PostgreSQL's `ts_headline`, and the API returns them as character ranges, so the UI marks them without rendering any HTML.
+The filters are applied in the same query. An exact entity, source id or case id match ranks first, then a partial entity match, then matches in the notes. Newer findings come first among equals. The highlighted parts come from PostgreSQL's `ts_headline`, and the API returns them as character ranges, so the UI marks them without rendering any HTML. Highlighting ignores accents like the search does, so `ookull` marks `Öökull` in the original text.
 
 ### Cross-language search
 
@@ -239,6 +243,7 @@ The task leaves several things open. Each one below and the decision made for it
 | Pagination | No result limit is given | `limit` and `offset`. REST returns 20 results by default and at most 100, MCP 10 and at most 50 |
 | Dataset size | The task says about 1000 records | The file has 1032, which matches `_meta.count`. 30 of them are copies of other records |
 | Access control | Authentication is not mentioned, although the data comes from investigations | No authentication. The server listens on `127.0.0.1` only and accepts only known host names and origins |
+| Fetching one finding by id | Optional for the HTTP API, but the MCP `get_finding` tool requires it and the detail view needs it | `GET /api/findings/:id` is implemented and used by the detail view. REST and `get_finding` share one use case, and both accept a UUID or a source id |
 | Unknown id in `get_finding` | Not said whether an unknown id is an error | An unknown id returns a tool result marked as an error, which the agent can read. Invalid arguments return a protocol error (`-32602`) |
 | Older MCP clients | Only spec version 2026-07-28 is named | Only 2026-07-28 is supported. A client of an earlier version that starts with `initialize` gets an error naming the supported version |
 
