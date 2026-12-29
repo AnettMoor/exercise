@@ -70,10 +70,19 @@ const LINK_COPIES = `
   FROM ranked r
   WHERE r.id = f.id AND f.duplicate_of IS DISTINCT FROM NULLIF(r.original, f.id)`;
 
+// Source ids used by more than one row, ignoring case like the lookups do (F-1 and f-1 are one id).
+// A record without an id shares nothing.
+const SHARED_SOURCE_IDS = `
+  SELECT lower(source_id) FROM findings WHERE source_id <> '' GROUP BY lower(source_id) HAVING count(*) > 1`;
+
+// The flag follows the rule both ways. The upsert leaves `issues` alone when nothing else changed,
+// so a flag set under an older rule (an empty id) is only taken off here.
 const FLAG_SHARED_SOURCE_IDS = `
   UPDATE findings f SET issues = array_append(f.issues, 'duplicate_source_id')
-  WHERE NOT 'duplicate_source_id' = ANY (f.issues)
-    AND EXISTS (SELECT 1 FROM findings o WHERE o.source_id = f.source_id AND o.id <> f.id)`;
+  WHERE NOT 'duplicate_source_id' = ANY (f.issues) AND lower(f.source_id) IN (${SHARED_SOURCE_IDS})`;
+const UNFLAG_UNSHARED_SOURCE_IDS = `
+  UPDATE findings f SET issues = array_remove(f.issues, 'duplicate_source_id')
+  WHERE 'duplicate_source_id' = ANY (f.issues) AND lower(f.source_id) NOT IN (${SHARED_SOURCE_IDS})`;
 
 export class PostgresFindingRepository implements FindingRepository {
   readonly #pool: pg.Pool;
@@ -107,6 +116,7 @@ export class PostgresFindingRepository implements FindingRepository {
 
       await client.query(LINK_COPIES);
       await client.query(FLAG_SHARED_SOURCE_IDS);
+      await client.query(UNFLAG_UNSHARED_SOURCE_IDS);
 
       const importKeys = findings.map((finding) => finding.importKey);
       const { rows: [counts] } = await client.query<{ copies: number; shared: number }>(

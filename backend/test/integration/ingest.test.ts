@@ -158,3 +158,28 @@ test('a failure in a later batch leaves nothing behind', async () => {
 test('a missing data file gives a clear error', async () => {
   await assert.rejects(new JsonFindingSource(path.join(dir, 'nope.json')).read(), /Data file not found: .*Set DATA_PATH/);
 });
+
+test('records without an id share nothing; ids that differ only in case are shared', async () => {
+  const noId = { ...first, id: undefined };
+  const report = await ingest([
+    { ...noId, entity: '198.51.100.1' },
+    { ...noId, entity: '198.51.100.2' },
+    { ...first, id: 'F-30001', entity: '198.51.100.3' },
+    { ...first, id: 'f-30001', entity: '198.51.100.4' },
+  ]);
+  assert.equal(report.sharedSourceIds, 2);
+  for (const stored of await row('')) assert.ok(!stored.issues.includes('duplicate_source_id'));
+  for (const sourceId of ['F-30001', 'f-30001']) {
+    const [stored] = await row(sourceId);
+    assert.ok(stored?.issues.includes('duplicate_source_id'), sourceId);
+  }
+});
+
+test('a flag set on a row whose id is not shared is taken off on the next import', async () => {
+  // As an earlier version left rows without an id.
+  await db.pool.query(`UPDATE findings SET issues = array_append(issues, 'duplicate_source_id') WHERE source_id = ''`);
+  await ingest([first]);
+  const rows = await row('');
+  assert.equal(rows.length, 2);
+  for (const stored of rows) assert.ok(!stored.issues.includes('duplicate_source_id'));
+});
