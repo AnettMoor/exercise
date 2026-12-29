@@ -4,12 +4,13 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
 import { z } from 'zod';
-import type { ErrorResponse, HealthResponse } from '@findings/types';
+import type { HealthResponse } from '@findings/types';
 import { QueryTimeoutError } from '../../application/errors.js';
 import type { FindingRepository } from '../../application/ports.js';
 import { mcpRouter } from '../mcp/router.js';
 import { TIMEOUT_MESSAGE } from '../shared/abort.js';
 import { apiRouter } from './api.js';
+import { sendError } from './error-response.js';
 
 export interface AppDeps {
   logger: Logger;
@@ -73,8 +74,7 @@ export function createApp({
       return;
     }
     res.log.warn({ host: req.get('Host') }, 'unknown host refused');
-    const body: ErrorResponse = { error: { code: 'forbidden', message: 'Unknown host' } };
-    res.status(403).json(body);
+    sendError(res, 403, 'forbidden', 'Unknown host');
   });
 
   app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES }, referrerPolicy: { policy: 'no-referrer' } }));
@@ -91,42 +91,31 @@ export function createApp({
   if (staticDir) app.use(serveFrontend(staticDir));
 
   app.use((_req, res) => {
-    const body: ErrorResponse = { error: { code: 'not_found', message: 'No such endpoint' } };
-    res.status(404).json(body);
+    sendError(res, 404, 'not_found', 'No such endpoint');
   });
 
   // Express 5 passes rejected promises from handlers here. It recognizes an error handler
   // by its four parameters, so `_next` has to stay.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    let body: ErrorResponse;
     if (error instanceof z.ZodError) {
-      body = {
-        error: {
-          code: 'bad_request',
-          message: 'Invalid request',
-          details: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
-        },
-      };
-      res.status(400).json(body);
+      const details = error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message }));
+      sendError(res, 400, 'bad_request', 'Invalid request', details);
       return;
     }
     if (error instanceof QueryTimeoutError) {
       res.log.warn('search timed out');
-      body = { error: { code: 'timeout', message: TIMEOUT_MESSAGE } };
-      res.status(503).json(body);
+      sendError(res, 503, 'timeout', TIMEOUT_MESSAGE);
       return;
     }
     // Errors Express raises itself for bad input, e.g. a malformed percent-encoding.
     const status = (error as { status?: unknown }).status;
     if (typeof status === 'number' && status >= 400 && status < 500) {
-      body = { error: { code: 'bad_request', message: 'Invalid request' } };
-      res.status(400).json(body);
+      sendError(res, 400, 'bad_request', 'Invalid request');
       return;
     }
     res.log.error({ err: error }, 'request failed');
-    body = { error: { code: 'internal', message: 'Internal error' } };
-    res.status(500).json(body);
+    sendError(res, 500, 'internal', 'Internal error');
   });
 
   return app;

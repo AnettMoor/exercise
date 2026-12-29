@@ -1,6 +1,6 @@
 // REST routes. They only validate input, call a use case and map the result.
 import express from 'express';
-import type { AmbiguousIdResponse, CasesResponse, ErrorResponse, FindingDetailResponse, SearchResponse, TypesResponse } from '@findings/types';
+import type { AmbiguousIdResponse, CasesResponse, FindingDetailResponse, SearchResponse, TypesResponse } from '@findings/types';
 import { resolveFinding } from '../../application/get-finding.js';
 import { listCases } from '../../application/list-cases.js';
 import { listTypes } from '../../application/list-types.js';
@@ -12,6 +12,7 @@ import { noStore } from '../shared/inputs.js';
 import { createRateLimiter } from '../shared/rate-limit.js';
 import { toCaseDto, toFindingDto } from '../shared/dto.js';
 import { defangRaw, toHitDto } from './dto.js';
+import { sendError } from './error-response.js';
 import { findingIdParams, searchParams, toSearchRequest } from './params.js';
 
 export function apiRouter(repository: FindingRepository, searchesPerMinute: number): express.Router {
@@ -30,8 +31,7 @@ export function apiRouter(repository: FindingRepository, searchesPerMinute: numb
     }
     res.log.warn('search rate limited');
     res.set('Retry-After', String(retryAfterSeconds));
-    const body: ErrorResponse = { error: { code: 'rate_limited', message: `Too many searches. Try again in ${retryAfterSeconds} seconds.` } };
-    res.status(429).json(body);
+    sendError(res, 429, 'rate_limited', `Too many searches. Try again in ${retryAfterSeconds} seconds.`);
   };
 
   router.get('/findings', limitSearches, async (req, res) => {
@@ -63,8 +63,7 @@ export function apiRouter(repository: FindingRepository, searchesPerMinute: numb
     const details = await resolveFinding(repository, id);
     const [detail] = details;
     if (!detail) {
-      const body: ErrorResponse = { error: { code: 'not_found', message: 'Finding not found' } };
-      res.status(404).json(body);
+      sendError(res, 404, 'not_found', 'Finding not found');
       return;
     }
     // A source id shared by several findings: the client picks one by its finding id.
