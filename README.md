@@ -122,6 +122,10 @@ Each note is indexed with the stemmer for its language, so word forms match (`se
 
 The table makes every match predictable and explainable, and nothing leaves the server. The cost is upkeep: its terms were picked from this dataset, and new vocabulary has to be added by hand. A production system could translate notes at import with a self-hosted model and index the translations too. The glossary would stay for cybersecurity terms that general translation models get wrong, such as `õngitsus` = `phishing`. This project uses only the glossary, because an accurate local model is a heavy download and would need its own testing.
 
+Another way would have been to make the whole app bilingual: the UI in Estonian and English, and every note stored in the database in both languages. Search and results would then use the version in the user's language. That would be more consistent, since the user would see one language throughout instead of a mix of Estonian and English notes.
+
+The author chose stemming and the glossary instead. Both run inside PostgreSQL, so no translation model is needed and every note is stored once, in its original language. Analysts always read the text as it was written, and a translation mistake cannot change what a note says. Search also does not depend on the UI: a query in either language finds notes in both, whatever language the interface is in.
+
 ### Search filters
 
 `C-104`, `c-104` and `c104` are treated as `C-104` in the UI, the REST API and MCP. Every search in the UI is kept in the page address, so it can be shared, bookmarked or reopened with the back button. The parameter names are the same as in the REST API.
