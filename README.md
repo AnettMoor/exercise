@@ -1,5 +1,25 @@
 # Findings search application
 
+## Contents
+
+- [Project run instructions (Podman)](#project-run-instructions-podman)
+  - [Tests and checks](#tests-and-checks)
+- [Technology stack](#technology-stack)
+  - [Backend architecture](#backend-architecture)
+  - [Data storage](#data-storage)
+  - [Authentication and access control](#authentication-and-access-control)
+  - [Logging](#logging)
+  - [Web application attacks](#web-application-attacks)
+  - [Opening a source](#opening-a-source)
+  - [How a search is run](#how-a-search-is-run)
+  - [Cross-language search](#cross-language-search)
+  - [Search filters](#search-filters)
+  - [REST API](#rest-api)
+  - [MCP](#mcp)
+  - [Web UI](#web-ui)
+- [Assumptions and compromises about data](#assumptions-and-compromises-about-data)
+- [Ambiguities in the task description](#ambiguities-in-the-task-description)
+- [Use of AI tools](#use-of-ai-tools)
 
 ## Project run instructions (Podman)
 
