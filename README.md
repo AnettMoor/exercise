@@ -146,6 +146,8 @@ Another way would have been to make the whole app bilingual: the UI in Estonian 
 
 The author chose stemming and the glossary instead. Both run inside PostgreSQL, so no translation model is needed and every note is stored once, in its original language. Analysts always read the text as it was written, and a translation mistake cannot change what a note says. Search also does not depend on the UI: a query in either language finds notes in both, whatever language the interface is in.
 
+Looking back, the bilingual approach would have been the better choice. It gives users one language throughout, and the original text could still be stored next to the translation, so analysts could check a note as it was written. The glossary would still be needed for cybersecurity terms either way.
+
 ### Search filters
 
 `C-104`, `c-104` and `c104` are treated as `C-104` in the UI, the REST API and MCP. Every search in the UI is kept in the page address, so it can be shared, bookmarked or reopened with the back button. The parameter names are the same as in the REST API.
